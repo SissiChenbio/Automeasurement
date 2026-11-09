@@ -3,6 +3,7 @@ data/*
 !data/.gitkeep
 scripts/*
 !scripts/.gitkeep
+!scripts/sync_github.ps1
 
 # generated outputs
 results/
