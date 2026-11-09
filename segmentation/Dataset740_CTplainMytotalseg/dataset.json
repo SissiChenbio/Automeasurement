@@ -1,0 +1,28 @@
+{
+    "name": "Aorta structure",
+    "description": "TAAD",
+    "labels": {
+        "background": 0,
+        "Aorta": 1,
+        "Brachiocephalic Trunk": 2,
+        "Subclavian Artery Right": 3,
+        "Subclavian Artery Left": 4,
+        "Common Carotid Artery Right": 5,
+        "Common Carotid Artery Left": 6,
+        "Iliac Artery Left": 7,
+        "Iliac Artery Right": 8
+    },
+    "licence": "randolph",
+    "modality": {
+        "0": "CT"
+    },
+    "numTest": 0,
+    "numTraining": 124,
+    "file_ending": ".nii.gz",
+    "channel_names": {
+        "0": "CT"
+    },
+    "reference": "randolph",
+    "release": "1.0 14/07/2025",
+    "tensorImageSize": "3D"
+}

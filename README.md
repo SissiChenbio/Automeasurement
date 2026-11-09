@@ -59,6 +59,7 @@ scripts/
   check_inputs.py                   report which inputs are present and what they feed
   prepare_omop_subsets.py           rebuild data/{condition,procedure}_occurrence.csv from raw OMOP
   make_demo_measurements.py         regenerate the 10-line demo measurement table
+segmentation/                       six nnU-Net aortic segmentation models + inference.py (see §9)
 ```
 
 ---
@@ -265,3 +266,32 @@ analysis once the measurement export is in place.
 `data/samples_exceeding_thresholds_DEMO.csv` (10 lines) and
 `scripts/make_demo_measurements.py` exist only to let reviewers verify that the code
 runs; they never produce publishable numbers.
+
+---
+
+## 9. Segmentation models
+
+`segmentation/` holds the six nnU-Net v2 models that produce the aortic regions this
+analysis consumes — three label sets (landing zones, vessel structure, aortic segments),
+each trained on contrast-enhanced and on non-contrast chest CT:
+
+| alias | dataset | contrast | labels |
+|---|---|---|---|
+| `cta-landingzone` / `ct-landingzone` | `Dataset630_CTAAnno` / `Dataset730_CTplainAnno` | CTA / CT | 23 landing zones + branches |
+| `cta-structure` / `ct-structure` | `Dataset640_CTAMytotalseg` / `Dataset740_CTplainMytotalseg` | CTA / CT | 8 aorta + branches |
+| `cta-anatomical` / `ct-anatomical` | `Dataset650_CTAAnatmical` / `Dataset750_CTplainAnatmical` | CTA / CT | 5 aortic segments |
+
+The repository ships the nnU-Net metadata only; the checkpoints are downloaded from
+Zenodo. `segmentation/inference.py` finds them and runs the sliding-window prediction:
+
+```bash
+pip install -r segmentation/requirements.txt          # Python 3.10-3.12, needs a GPU for comfort
+python segmentation/inference.py --check              # status of all six models
+python segmentation/inference.py --model ct-anatomical \
+    --input scan.nii.gz --output preds/
+```
+
+See `segmentation/README.md` for the Zenodo record, the label tables and the inference
+options. The predicted label maps are the input of the measurement pipeline that
+produces `samples_exceeding_thresholds_INSPECT.csv` (§3.1).
+

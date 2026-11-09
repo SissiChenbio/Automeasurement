@@ -7,8 +7,20 @@ scripts/*
 # generated outputs
 results/
 results_demo/
+segmentation_predictions/
 *.png
 *.pdf
+
+# nnU-Net checkpoints are downloaded from Zenodo, never committed
+segmentation/**/weights/*.pth
+segmentation/**/weights/*.pt
+segmentation/**/weights/*.safetensors
+segmentation/**/weights/**/*.pth
+segmentation/**/weights/**/*.pt
+segmentation/**/weights/**/*.safetensors
+segmentation/**/weights/**/*.npz
+segmentation/**/weights/**/dataset.json
+segmentation/**/weights/**/plans.json
 
 # python
 __pycache__/
