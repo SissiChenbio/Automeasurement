@@ -59,6 +59,7 @@ scripts/
   check_inputs.py                   report which inputs are present and what they feed
   prepare_omop_subsets.py           rebuild data/{condition,procedure}_occurrence.csv from raw OMOP
   make_demo_measurements.py         regenerate the 10-line demo measurement table
+  sync_github.ps1                   commit every local change and push it to GitHub
 segmentation/                       six nnU-Net aortic segmentation models + inference.py (see §9)
 ```
 
