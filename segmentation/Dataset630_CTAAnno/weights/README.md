@@ -10,7 +10,7 @@ weights/
     ├── dataset.json          copied here automatically by inference.py
     ├── plans.json            copied here automatically by inference.py
     └── fold_0/
-        └── checkpoint_final.pth
+        └── checkpoint_best.pth
 ```
 
 23 labels (landing zones + branches), `3d_fullres`, 124 training cases, CTA.

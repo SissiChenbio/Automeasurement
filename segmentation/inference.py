@@ -1,21 +1,24 @@
 """inference.py
 
-Run the six nnU-Net v2 aortic segmentation models shipped in this folder on
-chest CT volumes.
+Run the nnU-Net v2 aortic segmentation models shipped in this folder on chest CT
+volumes.
+
+The models are organised by the **modality** (contrast) of the CT they were
+trained on.  Each modality ships the same three prediction targets, so asking
+for a modality runs (or reports) exactly those three models:
+
+    modality  alias              dataset folder                  labels  target
+    cta       cta-landingzone    Dataset630_CTAAnno                 23   landing zones + branches
+    cta       cta-structure      Dataset640_CTAMytotalseg            8   aorta + 7 supra-aortic/iliac branches
+    cta       cta-anatomical     Dataset650_CTAAnatmical             5   root/ascending/arch/descending/abdominal
+    ncct      ncct-landingzone   Dataset730_CTplainAnno             23   (same, trained on non-contrast CT)
+    ncct      ncct-structure     Dataset740_CTplainMytotalseg        8
+    ncct      ncct-anatomical    Dataset750_CTplainAnatmical         5
 
 Every model is a complete nnU-Net *dataset folder* (``dataset.json``,
-``plans.json``, ``dataset_fingerprint.json``) plus a ``weights/`` folder that is
-filled from Zenodo -- the checkpoints are not stored in this repository (see
-``README.md`` section 3).  The six models are the same three prediction targets
-trained twice, on contrast-enhanced CT (``CTA``) and on non-contrast CT (``CT``):
-
-    alias              dataset folder                  labels  target
-    cta-landingzone    Dataset630_CTAAnno                 23   landing zones + branches
-    cta-structure      Dataset640_CTAMytotalseg            8   aorta + 7 supra-aortic/iliac branches
-    cta-anatomical     Dataset650_CTAAnatmical             5   root/ascending/arch/descending/abdominal
-    ct-landingzone     Dataset730_CTplainAnno             23   (same, trained on non-contrast CT)
-    ct-structure       Dataset740_CTplainMytotalseg        8
-    ct-anatomical      Dataset750_CTplainAnatmical         5
+``plans.json``) plus a ``weights/`` folder that is filled from Zenodo -- the
+checkpoints are not stored in this repository (see ``README.md``).  All models
+were trained on 124 cases and inference uses the ``checkpoint_best`` weights.
 
 The script is a thin, explicit layer over ``nnUNetPredictor``: it finds the
 checkpoints, stages the ``dataset.json``/``plans.json`` pair where nnU-Net
@@ -23,17 +26,18 @@ expects it and runs the sliding-window prediction.
 
 Usage
 -----
-    python segmentation/inference.py                    # status of all six models
-    python segmentation/inference.py --check            # same, exit code 2 if incomplete
+    python segmentation/inference.py                     # status of the default modality (cta)
+    python segmentation/inference.py --modality ncct     # status of the non-contrast models
+    python segmentation/inference.py --check             # all six, exit code 2 if incomplete
 
-    python segmentation/inference.py --model ct-anatomical \
+    python segmentation/inference.py --modality cta \
         --input scan.nii.gz --output preds/
 
-    python segmentation/inference.py --model cta-landingzone \
+    python segmentation/inference.py --modality ncct \
         --input dicom_series_dir/ --output preds/
 
-    python segmentation/inference.py --model ct-structure --input scan.nii.gz \
-        --output preds/ --folds all --device cpu
+    python segmentation/inference.py --model ncct-anatomical \
+        --input scan.nii.gz --output preds/
 
 Requirements: ``nnunetv2`` (v2.5 or newer, the plans files use the 2.5 schema),
 ``torch`` and ``SimpleITK``; see ``requirements.txt``.  ``--check`` and
@@ -41,9 +45,9 @@ Requirements: ``nnunetv2`` (v2.5 or newer, the plans files use the 2.5 schema),
 
 Caveats
 -------
-Match the model to the input: the ``cta-*`` models were trained on
-contrast-enhanced chest CT, the ``ct-*`` models on non-contrast chest CT.
-The output is a label map only -- diameters and the ``Region`` table of the
+Match the model to the input: the ``--modality cta`` models were trained on
+contrast-enhanced chest CT, the ``--modality ncct`` models on non-contrast chest
+CT.  The output is a label map only -- diameters and the ``Region`` table of the
 measurement pipeline are computed downstream of the segmentation.
 """
 
@@ -60,7 +64,9 @@ MODELS_DIR = Path(__file__).resolve().parent
 # 'weigths' was the spelling used in the first release of this folder.
 WEIGHTS_DIRNAMES = ("weights", "weigths")
 DEFAULT_CONFIG = "3d_fullres"
-CHECKPOINT_STEMS = ("checkpoint_final", "checkpoint_best")
+# ``checkpoint_best`` is what the published weights ship with; ``checkpoint_final``
+# is only the fallback for an older archive that has no best checkpoint.
+CHECKPOINT_STEMS = ("checkpoint_best", "checkpoint_final")
 CHECKPOINT_SUFFIXES = (".pth", ".pt", ".safetensors")
 NIFTI_SUFFIX = ".nii.gz"
 METADATA_FILES = ("dataset.json", "plans.json")
@@ -76,33 +82,80 @@ class ModelSpec:
 
     alias: str
     dataset: str
-    contrast: str
+    modality: str
     target: str
 
     @property
     def root(self) -> Path:
         return MODELS_DIR / self.dataset
 
+    @property
+    def dataset_id(self) -> str:
+        """``Dataset630_CTAAnno`` -> ``630``."""
+        return self.dataset.split("_")[0].replace("Dataset", "")
+
 
 MODELS: Tuple[ModelSpec, ...] = (
-    ModelSpec("cta-landingzone", "Dataset630_CTAAnno", "CTA", "landing zones + branches"),
-    ModelSpec("cta-structure", "Dataset640_CTAMytotalseg", "CTA", "aorta + branches"),
-    ModelSpec("cta-anatomical", "Dataset650_CTAAnatmical", "CTA", "aortic segments"),
-    ModelSpec("ct-landingzone", "Dataset730_CTplainAnno", "CT", "landing zones + branches"),
-    ModelSpec("ct-structure", "Dataset740_CTplainMytotalseg", "CT", "aorta + branches"),
-    ModelSpec("ct-anatomical", "Dataset750_CTplainAnatmical", "CT", "aortic segments"),
+    ModelSpec("cta-landingzone", "Dataset630_CTAAnno", "cta", "landing zones + branches"),
+    ModelSpec("cta-structure", "Dataset640_CTAMytotalseg", "cta", "aorta + branches"),
+    ModelSpec("cta-anatomical", "Dataset650_CTAAnatmical", "cta", "aortic segments"),
+    ModelSpec("ncct-landingzone", "Dataset730_CTplainAnno", "ncct", "landing zones + branches"),
+    ModelSpec("ncct-structure", "Dataset740_CTplainMytotalseg", "ncct", "aorta + branches"),
+    ModelSpec("ncct-anatomical", "Dataset750_CTplainAnatmical", "ncct", "aortic segments"),
 )
+
+# Each modality runs the same three targets, in this order.
+MODALITY_DATASETS: Dict[str, Tuple[str, ...]] = {
+    "cta": ("Dataset630_CTAAnno", "Dataset640_CTAMytotalseg", "Dataset650_CTAAnatmical"),
+    "ncct": ("Dataset730_CTplainAnno", "Dataset740_CTplainMytotalseg", "Dataset750_CTplainAnatmical"),
+}
+MODALITY_CHOICES = ("cta", "ncct", "all")
+DEFAULT_MODALITY = "cta"
+
+MODALITY_ALIASES = {
+    "cta": "cta",
+    "contrast": "cta",
+    "contrast-enhanced": "cta",
+    "ncct": "ncct",
+    "ct": "ncct",
+    "plain": "ncct",
+    "non-contrast": "ncct",
+    "noncontrast": "ncct",
+    "all": "all",
+    "both": "all",
+}
+
+
+def normalize_modality(name: str) -> str:
+    """Map ``cta`` / ``ncct`` (and a few synonyms) to the registry key."""
+    key = (name or "").strip().lower().replace("_", "-")
+    if key not in MODALITY_ALIASES:
+        raise SystemExit(
+            f"unknown modality {name!r}\nmodalities: cta, ncct (or 'all')")
+    return MODALITY_ALIASES[key]
+
+
+def specs_for_modality(modality: str) -> List[ModelSpec]:
+    """The three models of one modality (or all six for ``--modality all``)."""
+    modality = normalize_modality(modality)
+    if modality == "all":
+        return list(MODELS)
+    wanted = MODALITY_DATASETS[modality]
+    return [spec for spec in MODELS if spec.dataset in wanted]
 
 
 def find_model(name: str) -> ModelSpec:
     """Resolve a model by alias, dataset folder name, 'Dataset630' or '630'."""
-    key = name.strip().lower()
+    key = name.strip().lower().replace("_", "-")
+    # 'ct-anatomical' was the alias of 'ncct-anatomical' in the first release.
+    if key.startswith("ct-"):
+        key = "ncct-" + key[len("ct-"):]
     for spec in MODELS:
         accepted = {
             spec.alias,
             spec.dataset.lower(),
-            spec.dataset.split("_")[0].lower(),
-            spec.dataset.split("_")[0].lower().replace("dataset", ""),
+            spec.dataset.lower().split("_")[0],
+            spec.dataset_id,
         }
         if key in accepted:
             return spec
@@ -278,7 +331,7 @@ def stage_metadata(layout: ModelLayout) -> None:
 # ---------------------------------------------------------------------------
 
 def print_status(layouts: Sequence[ModelLayout]) -> None:
-    header = f"{'model':<18}{'dataset':<30}{'CT':<5}{'labels':>7}{'n':>6}  weights"
+    header = f"{'model':<18}{'dataset':<30}{'modality':<9}{'labels':>7}{'n':>6}  weights"
     print(header)
     print("-" * len(header))
     for layout in layouts:
@@ -289,7 +342,7 @@ def print_status(layouts: Sequence[ModelLayout]) -> None:
         else:
             state = "MISSING"
         num = "" if layout.num_training is None else str(layout.num_training)
-        print(f"{spec.alias:<18}{spec.dataset:<30}{spec.contrast:<5}"
+        print(f"{spec.alias:<18}{spec.dataset:<30}{spec.modality:<9}"
               f"{len(layout.labels):>7}{num:>6}  {state}")
 
     broken = [layout for layout in layouts if not layout.ready]
@@ -423,7 +476,10 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     )
     parser.add_argument("--model", action="append",
                         help="model alias, dataset folder name or dataset id (repeatable); "
-                             "omit to only print the status table")
+                             "overrides --modality")
+    parser.add_argument("--modality", default=DEFAULT_MODALITY,
+                        choices=MODALITY_CHOICES,
+                        help="which contrast to use: cta (default), ncct or all")
     parser.add_argument("--input", help="a .nii.gz volume or a folder of them")
     parser.add_argument("--output", default="segmentation_predictions",
                         help="output folder (default: %(default)s)")
@@ -432,7 +488,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser.add_argument("--folds", nargs="+",
                         help="folds to ensemble, e.g. '0 1' or 'all' (default: all available)")
     parser.add_argument("--checkpoint", default=None,
-                        help="checkpoint file name (default: checkpoint_final, else checkpoint_best)")
+                        help="checkpoint file name (default: checkpoint_best, then checkpoint_final)")
     parser.add_argument("--device", default="auto", help="auto, cpu, cuda, cuda:1 (default: %(default)s)")
     parser.add_argument("--tile-step-size", type=float, default=0.5,
                         help="sliding-window overlap (default: %(default)s)")
@@ -452,11 +508,11 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parse_args(argv)
 
-    if args.input and not args.model:
-        raise SystemExit("--input needs --model; pass one of: "
-                         + ", ".join(spec.alias for spec in MODELS))
+    if args.model:
+        specs = [find_model(name) for name in args.model]
+    else:
+        specs = specs_for_modality(args.modality)
 
-    specs = [find_model(name) for name in args.model] if args.model else list(MODELS)
     layouts = [resolve_layout(spec, args.config, args.checkpoint) for spec in specs]
     print_status(layouts)
 

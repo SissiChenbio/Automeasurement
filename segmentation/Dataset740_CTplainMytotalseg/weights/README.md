@@ -1,4 +1,4 @@
-# weights — `Dataset740_CTplainMytotalseg` (`ct-structure`)
+# weights — `Dataset740_CTplainMytotalseg` (`ncct-structure`)
 
 Empty on purpose: the trained network is **not** stored in this repository. Download it
 from Zenodo (see [`../../README.md`](../../README.md#2-weights-from-zenodo)) and unpack
@@ -10,13 +10,13 @@ weights/
     ├── dataset.json          copied here automatically by inference.py
     ├── plans.json            copied here automatically by inference.py
     └── fold_0/
-        └── checkpoint_final.pth
+        └── checkpoint_best.pth
 ```
 
 8 labels (aorta + 7 branches), `3d_fullres`, 124 training cases, non-contrast CT.
 
 ```bash
-python segmentation/inference.py --check --model ct-structure
+python segmentation/inference.py --check --model ncct-structure
 ```
 
 The trainer folder name is discovered at run time, so an archive that unpacks to a

@@ -9,10 +9,10 @@ contrast-enhanced CT (CTA) and on non-contrast CT:
 |---|---|---|---|---|---|
 | `cta-landingzone` | `Dataset630_CTAAnno` | CTA | landing zones + branches | 23 | 124 |
 | `cta-structure` | `Dataset640_CTAMytotalseg` | CTA | aorta + 7 branches | 8 | 124 |
-| `cta-anatomical` | `Dataset650_CTAAnatmical` | CTA | aortic segments | 5 | 124|
-| `ct-landingzone` | `Dataset730_CTplainAnno` | non-contrast | landing zones + branches | 23 | 124 |
-| `ct-structure` | `Dataset740_CTplainMytotalseg` | non-contrast | aorta + 7 branches | 8 | 124 |
-| `ct-anatomical` | `Dataset750_CTplainAnatmical` | non-contrast | aortic segments | 5 | 124 |
+| `cta-anatomical` | `Dataset650_CTAAnatmical` | CTA | aortic segments | 5 | 124 |
+| `ncct-landingzone` | `Dataset730_CTplainAnno` | non-contrast | landing zones + branches | 23 | 124 |
+| `ncct-structure` | `Dataset740_CTplainMytotalseg` | non-contrast | aorta + 7 branches | 8 | 124 |
+| `ncct-anatomical` | `Dataset750_CTplainAnatmical` | non-contrast | aortic segments | 5 | 124 |
 
 `Dataset630_*` and `Dataset730_*` (resp. `…640`/`…740`, `…650`/`…750`) share the same
 label definition and differ only in the contrast of the CTs they were trained on. All
@@ -35,7 +35,6 @@ segmentation/
   Dataset630_CTAAnno/
     dataset.json                  label names, channel names, file ending
     plans.json                    nnU-Net plans (patch size, spacing, architecture)
-    dataset_fingerprint.json       training intensity statistics (informational)
     weights/                      <- checkpoints from Zenodo go here (see §2)
       README.md
   Dataset640_CTAMytotalseg/  Dataset650_CTAAnatmical/
@@ -93,23 +92,25 @@ Dataset630_CTAAnno/
         ├── dataset.json            (copied here by inference.py, nnU-Net needs it)
         ├── plans.json              (copied here by inference.py)
         └── fold_0/
-            └── checkpoint_final.pth
+            └── checkpoint_best.pth
 ```
 
 `inference.py` discovers the `<trainer>__…__3d_fullres` folder by looking for
 `fold_*/checkpoint_*` anywhere below `weights/`, so the trainer name does not have to
-match exactly. A flat `weights/fold_0/checkpoint_final.pth` also works.
+match exactly. A flat `weights/fold_0/checkpoint_best.pth` also works. The best
+checkpoint (`checkpoint_best.pth`) is used; `checkpoint_final.pth` is only a fallback
+for an archive that has no best weights.
 
 Check the result:
 
 ```bash
-python segmentation/inference.py --check      # exit code 2 while something is missing
+python segmentation/inference.py --check      # all six models, exit code 2 while something is missing
 ```
 
 ```
-model             dataset                       CT    labels     n  weights
----------------------------------------------------------------------------
-cta-landingzone   Dataset630_CTAAnno            CTA       23   124  ready  fold 0  checkpoint_final.pth
+model             dataset                       modality  labels     n  weights
+---------------------------------------------------------------------------------
+cta-landingzone   Dataset630_CTAAnno            cta           23   124  ready  fold 0  checkpoint_best.pth
 ...
 ```
 
@@ -117,7 +118,7 @@ cta-landingzone   Dataset630_CTAAnno            CTA       23   124  ready  fold 
 
 ## 3. Labels
 
-### `*Anno` — landing zones, 23 labels (`cta-landingzone`, `ct-landingzone`)
+### `*Anno` — landing zones, 23 labels (`cta-landingzone`, `ncct-landingzone`)
 
 | id | label | id | label |
 |---|---|---|---|
@@ -134,7 +135,7 @@ cta-landingzone   Dataset630_CTAAnno            CTA       23   124  ready  fold 
 | 11 | Celiac Artery | 23 | Zone 11 L (Left External Iliac Artery) |
 | 12 | Zone 7 | | |
 
-### `*Mytotalseg` — vessel structure, 8 labels (`cta-structure`, `ct-structure`)
+### `*Mytotalseg` — vessel structure, 8 labels (`cta-structure`, `ncct-structure`)
 
 | id | label | id | label |
 |---|---|---|---|
@@ -143,7 +144,7 @@ cta-landingzone   Dataset630_CTAAnno            CTA       23   124  ready  fold 
 | 3 | Subclavian Artery Right | 7 | Iliac Artery Left |
 | 4 | Subclavian Artery Left | 8 | Iliac Artery Right |
 
-### `*Anatmical` — aortic segments, 5 labels (`cta-anatomical`, `ct-anatomical`)
+### `*Anatmical` — aortic segments, 5 labels (`cta-anatomical`, `ncct-anatomical`)
 
 | id | label |
 |---|---|
@@ -176,28 +177,35 @@ pip install -r segmentation/requirements.txt
 ### 4.2 Commands
 
 ```bash
-# what is installed, what is missing
+# what is installed, what is missing (default modality: cta)
 python segmentation/inference.py
 
-# one CT, one model
-python segmentation/inference.py --model ct-anatomical --input scan.nii.gz --output preds/
+# status of the non-contrast models
+python segmentation/inference.py --modality ncct
 
-# a folder of CTs, CTA landing zones
-python segmentation/inference.py --model cta-landingzone --input ct_folder/ --output preds/
+# run all three CTA models on one CT
+python segmentation/inference.py --modality cta --input scan.nii.gz --output preds/
+
+# run all three non-contrast models on a folder of CTs
+python segmentation/inference.py --modality ncct --input ct_folder/ --output preds/
+
+# one CT, one model
+python segmentation/inference.py --model ncct-anatomical --input scan.nii.gz --output preds/
 
 # ensemble all folds that were shipped, no test-time mirroring, on CPU
-python segmentation/inference.py --model ct-structure --input scan.nii.gz \
+python segmentation/inference.py --model ncct-structure --input scan.nii.gz \
     --output preds/ --folds all --no-mirroring --device cpu
 ```
 
 | flag | meaning |
 |---|---|
-| `--model` | model alias, dataset folder (`Dataset630_CTAAnno`) or dataset id (`630`); repeatable |
+| `--model` | model alias, dataset folder (`Dataset630_CTAAnno`) or dataset id (`630`); repeatable; overrides `--modality` |
+| `--modality` | `cta` (default), `ncct` or `all`: run the three models of that contrast |
 | `--input` | a `.nii.gz` volume or a folder of them |
 | `--output` | output folder, default `segmentation_predictions` (never the input folder) |
 | `--config` | nnU-Net configuration, default `3d_fullres` |
 | `--folds` | `0`, `0 1`, `all`; default: every fold found, `fold_all` preferred |
-| `--checkpoint` | `checkpoint_final.pth` (default) or `checkpoint_best.pth` / `.safetensors` |
+| `--checkpoint` | `checkpoint_best.pth` (default) or `checkpoint_final.pth` / `.safetensors` |
 | `--device` | `auto` (default), `cpu`, `cuda`, `cuda:1` |
 | `--tile-step-size` | sliding-window overlap, default `0.5` |
 | `--no-mirroring` | disable test-time mirroring augmentation (faster, slightly less accurate) |
@@ -220,7 +228,7 @@ import torch
 predictor = nnUNetPredictor(device=torch.device("cuda"))
 predictor.initialize_from_trained_model_folder(
     "segmentation/Dataset650_CTAAnatmical/weights/<trainer>__nnUNetResEncUNetLPlans__3d_fullres",
-    use_folds=(0,), checkpoint_name="checkpoint_final.pth")
+    use_folds=(0,), checkpoint_name="checkpoint_best.pth")
 predictor.predict_from_files("imagesTs/", "preds/", save_probabilities=False, overwrite=True)
 ```
 
@@ -231,17 +239,15 @@ models into your own pipeline.
 
 ## 5. Notes and limitations
 
-* **Match the contrast.** `cta-*` models for contrast-enhanced chest CT, `ct-*` models
-  for non-contrast chest CT. Running a model on the wrong contrast degrades the result
-  silently — check the first few cases.
+* **Match the contrast.** Use `--modality cta` for contrast-enhanced chest CT and
+  `--modality ncct` for non-contrast chest CT. Running a model on the wrong contrast
+  degrades the result silently — check the first few cases.
 * **Field of view.** The training data are chest CTs; the landing-zone models reach into
   the abdomen and pelvis (Zone 6–11), so a scan cropped above the aortic bifurcation
   yields no labels below the crop.
 * **Configurations.** Only `3d_fullres` was trained per model. `2d` / `3d_lowres` /
   `3d_cascade_fullres` are in `plans.json` but have no checkpoints; the cascade
   configuration would additionally require the low-resolution stage.
-* **`dataset_fingerprint.json`** documents the training intensities. It is not used at
-  inference time and can be ignored.
 * **Preprocessing is not a choice.** Spacing, normalization and resampling come from
   `plans.json`; do not hand-crop or resample the input CTs first beyond normal
   head-first/feet-first reorientation.

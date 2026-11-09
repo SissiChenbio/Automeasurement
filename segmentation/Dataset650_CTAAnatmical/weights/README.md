@@ -10,10 +10,10 @@ weights/
     ├── dataset.json          copied here automatically by inference.py
     ├── plans.json            copied here automatically by inference.py
     └── fold_0/
-        └── checkpoint_final.pth
+        └── checkpoint_best.pth
 ```
 
-5 labels (root / ascending / arch / descending / abdominal), `3d_fullres`, 122 training
+5 labels (root / ascending / arch / descending / abdominal), `3d_fullres`, 124 training
 cases, CTA.
 
 ```bash

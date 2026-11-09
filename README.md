@@ -277,18 +277,19 @@ each trained on contrast-enhanced and on non-contrast chest CT:
 
 | alias | dataset | contrast | labels |
 |---|---|---|---|
-| `cta-landingzone` / `ct-landingzone` | `Dataset630_CTAAnno` / `Dataset730_CTplainAnno` | CTA / CT | 23 landing zones + branches |
-| `cta-structure` / `ct-structure` | `Dataset640_CTAMytotalseg` / `Dataset740_CTplainMytotalseg` | CTA / CT | 8 aorta + branches |
-| `cta-anatomical` / `ct-anatomical` | `Dataset650_CTAAnatmical` / `Dataset750_CTplainAnatmical` | CTA / CT | 5 aortic segments |
+| `cta-landingzone` / `ncct-landingzone` | `Dataset630_CTAAnno` / `Dataset730_CTplainAnno` | CTA / non-contrast | 23 landing zones + branches |
+| `cta-structure` / `ncct-structure` | `Dataset640_CTAMytotalseg` / `Dataset740_CTplainMytotalseg` | CTA / non-contrast | 8 aorta + branches |
+| `cta-anatomical` / `ncct-anatomical` | `Dataset650_CTAAnatmical` / `Dataset750_CTplainAnatmical` | CTA / non-contrast | 5 aortic segments |
 
-The repository ships the nnU-Net metadata only; the checkpoints are downloaded from
-Zenodo. `segmentation/inference.py` finds them and runs the sliding-window prediction:
+All six models were trained on 124 cases. The repository ships the nnU-Net metadata
+only; the checkpoints (`checkpoint_best.pth`) are downloaded from Zenodo.
+`segmentation/inference.py` finds them and runs the sliding-window prediction:
 
 ```bash
 pip install -r segmentation/requirements.txt          # Python 3.10-3.12, needs a GPU for comfort
 python segmentation/inference.py --check              # status of all six models
-python segmentation/inference.py --model ct-anatomical \
-    --input scan.nii.gz --output preds/
+python segmentation/inference.py --modality cta \
+    --input scan.nii.gz --output preds/               # the three CTA models
 ```
 
 See `segmentation/README.md` for the Zenodo record, the label tables and the inference
