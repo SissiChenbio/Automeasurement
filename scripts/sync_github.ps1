@@ -46,7 +46,10 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 
 function Invoke-Git {
     param([Parameter(Mandatory)][string[]]$GitArgs)
-    & git @GitArgs 2>&1 | Out-Host
+    # git writes progress/warnings to stderr; flatten everything to plain text so
+    # PowerShell does not wrap it in ErrorRecord blocks.
+    $lines = & git @GitArgs 2>&1 | ForEach-Object { "$_" }
+    if ($lines) { $lines | Write-Host }
     return $LASTEXITCODE
 }
 
