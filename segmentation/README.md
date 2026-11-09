@@ -9,10 +9,10 @@ contrast-enhanced CT (CTA) and on non-contrast CT:
 |---|---|---|---|---|---|
 | `cta-landingzone` | `Dataset630_CTAAnno` | CTA | landing zones + branches | 23 | 124 |
 | `cta-structure` | `Dataset640_CTAMytotalseg` | CTA | aorta + 7 branches | 8 | 124 |
-| `cta-anatomical` | `Dataset650_CTAAnatmical` | CTA | aortic segments | 5 | 122 |
+| `cta-anatomical` | `Dataset650_CTAAnatmical` | CTA | aortic segments | 5 | 124|
 | `ct-landingzone` | `Dataset730_CTplainAnno` | non-contrast | landing zones + branches | 23 | 124 |
 | `ct-structure` | `Dataset740_CTplainMytotalseg` | non-contrast | aorta + 7 branches | 8 | 124 |
-| `ct-anatomical` | `Dataset750_CTplainAnatmical` | non-contrast | aortic segments | 5 | 122 |
+| `ct-anatomical` | `Dataset750_CTplainAnatmical` | non-contrast | aortic segments | 5 | 124 |
 
 `Dataset630_*` and `Dataset730_*` (resp. `…640`/`…740`, `…650`/`…750`) share the same
 label definition and differ only in the contrast of the CTs they were trained on. All
