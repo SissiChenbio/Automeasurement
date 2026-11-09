@@ -1,0 +1,23 @@
+# data/ and scripts/ are uploaded as empty folders for now
+data/*
+!data/.gitkeep
+scripts/*
+!scripts/.gitkeep
+
+# generated outputs
+results/
+results_demo/
+*.png
+*.pdf
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.ipynb_checkpoints/
+
+# os / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

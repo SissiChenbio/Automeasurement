@@ -1,0 +1,267 @@
+# CT-derived thoracic aortic measurements for opportunistic TAA screening (INSPECT)
+
+Reference implementation of the diagnostic-accuracy analysis of automated thoracic
+aortic measurements on chest CT for thoracic aortic aneurysm (TAA) in the INSPECT
+cohort. One script, `accuracy_screening.py`, builds the TAA gold standard from
+longitudinal diagnosis/surgery timing, evaluates five measurement rules, and writes
+every result table as CSV.
+
+- Cohorts are defined by **explicit `image_id` lists**, never by row filters.
+- Every diameter rule is declared **once**, in `THRESHOLD_SPECS`.
+- Every number in the paper comes from a CSV written by this script.
+
+---
+
+## 1. Quick start
+
+```bash
+pip install -r requirements.txt
+python scripts/check_inputs.py                    # what is present / missing in data/
+python accuracy_screening.py --data-dir data --work-dir data --output-dir results
+```
+
+`--data-dir` and `--work-dir` both point at the same `data/` folder
+(`data-dir` = OMOP extracts + study mapping, `work-dir` = master tables, cohort lists,
+measurement table). They are kept separate only because the two sources usually live
+on different systems. Both can also be set with `INSPECT_DATA_DIR` / `INSPECT_WORK_DIR`,
+and the output folder with `INSPECT_OUTPUT_DIR`.
+
+Runtime: a few minutes on a laptop with the full measurement table (≈5 s on the
+10-line demo below).
+
+### Smoke test without the restricted measurement data
+
+`samples_exceeding_thresholds_INSPECT.csv` is not redistributed with this repository
+because the original INSPECT files cannot be uploaded (see §8). A **10-line
+illustrative file**, `data/samples_exceeding_thresholds_DEMO.csv`, is included
+instead: a header plus one complete thoracic region set for a single CT. That is the
+smallest input that satisfies the measurement QC, so the pipeline runs to completion:
+
+```bash
+python accuracy_screening.py --data-dir data --work-dir data \
+    --measurement-csv data/samples_exceeding_thresholds_DEMO.csv --output-dir results_demo
+```
+
+With one CT the tables are degenerate (AUC undefined, empty strata) and carry **no
+clinical meaning** — the demo only proves that every code path executes and shows the
+exact file layout the real measurement export must have. Regenerate the fixture with
+`python scripts/make_demo_measurements.py`.
+
+---
+
+## 2. Repository layout
+
+```
+accuracy_screening.py               the whole analysis (single file, no imports from this repo)
+requirements.txt
+data/                               inputs (10-line demo fixture included; see §3 and §8)
+scripts/
+  check_inputs.py                   report which inputs are present and what they feed
+  prepare_omop_subsets.py           rebuild data/{condition,procedure}_occurrence.csv from raw OMOP
+  make_demo_measurements.py         regenerate the 10-line demo measurement table
+```
+
+---
+
+## 3. Inputs
+
+All files in `data/` are already in the format the script expects. Once
+`samples_exceeding_thresholds_INSPECT.csv` has been added (see §8), the default run
+needs no flags beyond `--data-dir data --work-dir data`.
+
+| File | Rows × cols | Role | Status |
+|---|---|---|---|
+| `study_mapping_20250611.tsv` | 23,248 × 8 | `image_id` → `person_id` + `procedure_DATETIME` (the anchor date of every CT) | included |
+| `aortic_I71_441_master_table.csv` | 899 × 85 | I71/441 patient master: demographics, index code, comorbidity flags | included |
+| `acute_chest_pain_master_table.csv` | 19,390 × 385 | body metrics (`Height_cal_m`, `Weight_kg`, `BMI_calc`, `BSA_calc`) used for ASI/AHI and the D4 rule | included |
+| `condition_occurrence.csv` | 84,580 × 19 | TAA ICD codes → `T_diag_first`; PE comorbidity flag | included (row subset, see §6) |
+| `procedure_occurrence.csv` | 437 × 17 | TEVAR / open thoracic repair → `T_surg_first` | included (row subset, see §6) |
+| `subset_population_image_id.list` | 21,216 IDs | **Cohort A** — all chest-enhanced CTs with measurements | included |
+| `subset_population_chest_strict_image_id.list` | 20,246 IDs | **Cohort B** — ultra-strict (primary performance cohort) | included |
+| `subset_complete_measurement_ctpa_image_id.list` | 11,651 IDs | **Cohort C** — complete-measurement subset (BMI strata, D4) | included |
+| `samples_exceeding_thresholds_INSPECT.csv` | ~150k × 5 | aortic measurements per CT × region | **obtain from INSPECT** (see §8) |
+| `samples_exceeding_thresholds_DEMO.csv` | 10 lines | illustrative fixture: one CT × one complete thoracic set | included (smoke test only) |
+
+### 3.1 Measurement table — required schema
+
+Produced by the aortic measurement pipeline; export the INSPECT rows only. The script
+also filters `Dataset == 'INSPECT'` itself if the column is present, so a multi-cohort
+export is fine.
+
+| Column | Type | Notes |
+|---|---|---|
+| `Dataset` | str | `INSPECT` for the rows used here |
+| `Sample_ID` | str | CT `image_id`, must match `study_mapping_20250611.tsv` |
+| `Region` | str | `ascending`, `root`, `arch`, `descending`, `abdominal`, `Zone 1`…`Zone 9` (case-insensitive) |
+| `Measured_Value` | float | aortic diameter, mm |
+| `Excess_Percentage` | float | % above the age/sex normative reference; a trailing `%` is tolerated |
+
+Reading rules applied to it:
+
+1. `drop_duplicates(['Sample_ID', 'Region'])` — the first row per CT × region wins.
+2. Only `image_id`s in the A∪B∪C lists are kept.
+3. **Measurement QC** — a CT survives only if it has either
+
+   * a complete **thoracic** set: a `zone` region + `ascending` or `root` + `arch` +
+     `descending` + one of `Zone 1`/`Zone 2`/`Zone 3`, **or**
+   * a complete **abdominal** set: a `zone` region + `abdominal` + one of
+     `Zone 6`/`Zone 7`/`Zone 8`/`Zone 9`.
+
+The included 10-line demo file is exactly this layout (one CT, complete thoracic set):
+
+```
+Dataset,Sample_ID,Region,Measured_Value,Excess_Percentage
+INSPECT,PE4524142,Zone 1,30.0,20.0
+INSPECT,PE4524142,Zone 2,28.0,8.0
+INSPECT,PE4524142,Zone 3,27.0,6.0
+INSPECT,PE4524142,ascending,42.0,60.0
+INSPECT,PE4524142,root,40.0,50.0
+INSPECT,PE4524142,arch,28.0,10.0
+INSPECT,PE4524142,descending,27.0,5.0
+INSPECT,PE4524142,zone 4,26.0,4.0
+INSPECT,PE4524142,zone 5,26.0,3.0
+```
+
+### 3.2 OMOP extracts
+
+`condition_occurrence.csv` and `procedure_occurrence.csv` are **row subsets** of the
+institutional OMOP exports (1.6 GB and 1.1 GB), restricted to the 17,769 cohort
+patients and to the codes the analysis reads. All original columns are preserved, so
+they are drop-in replacements — see §6 for the builder and its validation.
+
+---
+
+## 4. What the script does
+
+**Step 1 — cohorts.** Read the three `image_id` lists; their union is the evaluation
+universe.
+
+**Step 2 — measurement table.** Load, deduplicate, restrict to the universe, apply the
+completeness QC above.
+
+**Step 3 — universe.** All chest-enhanced CTs from the study mapping that belong to the
+universe, resolved to `person_id` + `procedure_DATETIME` (the anchor date `T_CT`).
+
+**Step 4 — gold standard.** For the I71/441 cohort patients:
+
+* `T_diag_first` — earliest condition whose `condition_source_value` starts with
+  `I71.1`, `I71.2`, `441.1` or `441.2` (thoracic codes only; abdominal and
+  thoraco-abdominal codes are excluded through `EXCLUDE_ICD_PREFIXES`).
+* `T_surg_first` — earliest procedure whose `procedure_concept_id` (or
+  `procedure_source_concept_id`) is a TEVAR or open thoracic repair concept
+  (61 concepts); the type is kept as `TEVAR` / `Open_Thoracic`.
+
+Labels are then assigned per CT at `T_CT`:
+
+| Rule | Condition | Label |
+|---|---|---|
+| A1-1 | diagnosis + surgery, `T_CT ∈ [T_diag_first − 2 y, T_diag_first]` | 1 |
+| A1-2 | diagnosis + surgery, `T_CT ∈ (T_diag_first, T_surg_first]` | 1 |
+| A2-1 | surgery without a prior TAA code, `T_CT ∈ [T_surg_first − 2 y, T_surg_first]` | 1 |
+| B1 | diagnosis only, `T_CT ∈ [T_diag_first − 2 y, T_diag_first]` | 1 |
+| B2 | diagnosis only, `T_CT > T_diag_first` | 1 |
+| Neg1 | neither diagnosis nor surgery | 0 (high confidence) |
+| Neg2 | `T_CT < min(T_diag_first, T_surg_first) − 5 y` | 0 (high confidence) |
+| other | ambiguous timing | 0 for the standard label, `NaN` for the ultra-strict label |
+
+`aortic_aneurysm_at_ct` is the standard label; `label_TAA_ultrastrict` keeps only A1-2
+and B2 as positives and the high-confidence negatives as negatives, dropping everything
+ambiguous. CTs of patients whose index code is abdominal-primary are forced to
+TAA-negative. Cohort B performance is computed on the ultra-strict label.
+
+**Step 5 — rules.** Five rules are evaluated per CT from the region table alone:
+
+| Rule | Ascending / root | Descending | Abdominal |
+|---|---|---|---|
+| `zone` | any `zone` region with `Excess_Percentage > 50` | | |
+| `segments` | `> 45 mm` or `Excess > 50 %` | `Excess > 50 %` | `Excess > 50 %` |
+| `D1` (`diameter_1`) | `> 40 mm` | `> 35 mm` | off |
+| `D2` (`diameter_2`) | `> 43 mm` | `> 38 mm` | off |
+| `D3` (`diameter_3`) | `> 45 mm` | `> 40 mm` | off |
+| `D4` (`diameter_4`) | male `> 40` / female `> 36 mm`, or `ASI > 2.2` | male `> 29` / female `> 26 mm`, or `ASI > 1.6` | off |
+
+`ASI` = aortic size index (diameter / BSA); unknown sex falls back to `> 38` / `> 27.5 mm`
+(`D4_UNKNOWN_SEX_POLICY = 'fallback'`). Thresholds live only in `THRESHOLD_SPECS`;
+`threshold_label()` renders the labels from that table so text and numbers cannot drift
+apart, and `is_aneurysm_logic()` refuses ad-hoc thresholds.
+
+**Step 6 — outputs.** Cohorts A/B/C are cut from the per-CT table. Cohort C is
+additionally filtered to non-missing BMI / height / weight / BSA, so every Cohort-C
+analysis shares one denominator. Analyses: performance (Cohort B), likelihood ratios,
+DeLong tests, decision curves, era stratification, BMI stratification (Cohort C),
+D4 summary (Cohort C), diameter distributions and progression / surgery rates (full
+measurement universe), each also stratified by sex where a `gender` column exists.
+
+---
+
+## 5. Outputs (`--output-dir`, default `results/`)
+
+| File | Content |
+|---|---|
+| `taa_diagnostic_results.csv` | one row per evaluable CT: labels, all rule predictions, diameters, BMI/BSA, ASI/AHI |
+| `taa_cohort{A,B,C}_demo_rawdata.csv` | the per-CT frames the tables are computed from |
+| `taa_table{A,B,C}_demographics_patient.csv` / `_ct.csv` | Table 1 per cohort, patient- and CT-level |
+| `taa_summary_segments_B.csv`, `taa_summary_diameter_B.csv` | performance of `segments` and of D1–D4 under the alternative cohort definitions |
+| `taa_clinical_lr{,_male,_female}.csv` | sensitivity/specificity, likelihood ratios, AUC |
+| `taa_delong_results{…}.csv` | DeLong AUC comparisons between rules |
+| `taa_dca_netbenefit{…}.csv` | decision-curve net benefit |
+| `taa_era_threshold_table{…}.csv`, `taa_era_pr_points{…}.csv`, `taa_era_delta{…}.csv` | era stratification |
+| `taa_bmi_stratification{…}.csv` | BMI strata (Cohort C) |
+| `taa_threshold4_summary.csv` | D4 (sex-specific + ASI) summary |
+| `taa_diameter_distribution.csv`, `taa_diameter_distribution_wide.csv` | diameter distributions by region |
+| `taa_surgery_rates.csv`, `taa_diameter_progression.csv`, `taa_progression_summary.csv`, `taa_snapshot_measurements.csv` | growth rates and surgery rates |
+| `taa_gold_standard_labels.csv` | written **instead of** the above when the measurement table is absent |
+
+`{…}` is `""`, `_male` or `_female`. The script produces **no figures** — the plots in
+the paper were rendered separately from these CSVs.
+
+---
+
+## 6. Rebuilding the OMOP extracts
+
+`data/condition_occurrence.csv` and `data/procedure_occurrence.csv` are reproducible
+from the raw institutional exports:
+
+```bash
+python scripts/prepare_omop_subsets.py --omop-dir /path/to/omop_export --data-dir data
+```
+
+It keeps every column and only cuts rows, using the same filters the analysis applies
+(cohort `person_id`s; ICD codes `I71*`, `441*`, `I26*`, `415.1`; the 61 thoracic repair
+concepts). Re-running is idempotent.
+
+Validation of the two extracts shipped here against independent reference outputs:
+
+* `T_diag_first` and `T_surg_first` agree for **all 15,704** patients present in the
+  reference per-CT table (0 mismatches).
+* Running the script on the extracts reproduces `aortic_aneurysm_at_ct`,
+  `negative_strict` and `label_TAA_ultrastrict` for **all 19,217** CTs of the reference
+  result table (0 mismatches, 355 positives).
+
+---
+
+## 7. Environment
+
+Python ≥ 3.9 with `numpy ≥ 1.24`, `pandas ≥ 2.0`, `scikit-learn ≥ 1.3`,
+`scipy ≥ 1.10` (see `requirements.txt`). No GPU, no network access, no image data —
+everything is computed from the tabular inputs in `data/`.
+
+---
+
+## 8. Data availability
+
+The INSPECT cohort is a credentialed institutional data resource. The **original
+INSPECT files cannot be uploaded or redistributed** with this repository. To reproduce
+the analysis, obtain access to INSPECT through its data-access process, download the
+cohort, and export the aortic measurement table
+(`samples_exceeding_thresholds_INSPECT.csv`) from the measurement pipeline of that
+environment; its exact schema is documented in §3.1, so the export can be dropped into
+`data/` unchanged.
+
+`data/` contains only de-identified, row-restricted derivatives (study mapping, cohort
+lists, master tables, ICD/procedure extracts) that are sufficient to re-run the tabular
+analysis once the measurement export is in place.
+
+`data/samples_exceeding_thresholds_DEMO.csv` (10 lines) and
+`scripts/make_demo_measurements.py` exist only to let reviewers verify that the code
+runs; they never produce publishable numbers.
