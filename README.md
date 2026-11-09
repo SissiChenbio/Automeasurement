@@ -1,4 +1,4 @@
-# CT-derived thoracic aortic measurements for opportunistic TAA screening (INSPECT)
+# CT-derived thoracic aortic measurements for opportunistic TAA screening
 
 Reference implementation of the diagnostic-accuracy analysis of automated thoracic
 aortic measurements on chest CT for thoracic aortic aneurysm (TAA) in the INSPECT
