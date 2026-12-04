@@ -32,7 +32,7 @@ Runtime: a few minutes on a laptop with the full measurement table (≈5 s on th
 ### Smoke test without the restricted measurement data
 
 `samples_exceeding_thresholds_INSPECT.csv` is not redistributed with this repository
-because the original INSPECT files cannot be uploaded (see §8). A **10-line
+because it is a per-CT derivative of the restricted INSPECT imaging data (see §8). A **10-line
 illustrative file**, `data/samples_exceeding_thresholds_DEMO.csv`, is included
 instead: a header plus one complete thoracic region set for a single CT. That is the
 smallest input that satisfies the measurement QC, so the pipeline runs to completion:
@@ -66,26 +66,33 @@ segmentation/                       six nnU-Net aortic segmentation models + inf
 
 ## 3. Inputs
 
-All files in `data/` are already in the format the script expects. Once
+`data/` holds two kinds of files. Three extracts are **obtained from INSPECT** as they
+are; everything else is **derived in this project** from those extracts and from the
+INSPECT CTs. In particular `samples_exceeding_thresholds_INSPECT.csv` is not a file
+INSPECT hands out — it is the output of the segmentation and aortic measurement pipeline
+(§9) applied to the INSPECT CTs.
+
+All files are already in the format the script expects. Once
 `samples_exceeding_thresholds_INSPECT.csv` has been added (see §8), the default run
 needs no flags beyond `--data-dir data --work-dir data`.
 
-| File | Rows × cols | Role | Status |
-|---|---|---|---|
-| `study_mapping_20250611.tsv` | 23,248 × 8 | `image_id` → `person_id` + `procedure_DATETIME` (the anchor date of every CT) | included |
-| `aortic_I71_441_master_table.csv` | 899 × 85 | I71/441 patient master: demographics, index code, comorbidity flags | included |
-| `acute_chest_pain_master_table.csv` | 19,390 × 385 | body metrics (`Height_cal_m`, `Weight_kg`, `BMI_calc`, `BSA_calc`) used for ASI/AHI and the D4 rule | included |
-| `condition_occurrence.csv` | 84,580 × 19 | TAA ICD codes → `T_diag_first`; PE comorbidity flag | included (row subset, see §6) |
-| `procedure_occurrence.csv` | 437 × 17 | TEVAR / open thoracic repair → `T_surg_first` | included (row subset, see §6) |
-| `subset_population_image_id.list` | 21,216 IDs | **Cohort A** — all chest-enhanced CTs with measurements | included |
-| `subset_population_chest_strict_image_id.list` | 20,246 IDs | **Cohort B** — ultra-strict (primary performance cohort) | included |
-| `subset_complete_measurement_ctpa_image_id.list` | 11,651 IDs | **Cohort C** — complete-measurement subset (BMI strata, D4) | included |
-| `samples_exceeding_thresholds_INSPECT.csv` | ~150k × 5 | aortic measurements per CT × region | **obtain from INSPECT** (see §8) |
-| `samples_exceeding_thresholds_DEMO.csv` | 10 lines | illustrative fixture: one CT × one complete thoracic set | included (smoke test only) |
+| File | Rows × cols | Role | Origin | Status |
+|---|---|---|---|---|
+| `study_mapping_20250611.tsv` | 23,248 × 8 | `image_id` → `person_id` + `procedure_DATETIME` (the anchor date of every CT) | from INSPECT | included |
+| `condition_occurrence.csv` | 84,580 × 19 | TAA ICD codes → `T_diag_first`; PE comorbidity flag | from INSPECT | included (row subset, see §6) |
+| `procedure_occurrence.csv` | 437 × 17 | TEVAR / open thoracic repair → `T_surg_first` | from INSPECT | included (row subset, see §6) |
+| `aortic_I71_441_master_table.csv` | 899 × 85 | I71/441 patient master: demographics, index code, comorbidity flags | derived | included |
+| `acute_chest_pain_master_table.csv` | 19,390 × 385 | body metrics (`Height_cal_m`, `Weight_kg`, `BMI_calc`, `BSA_calc`) used for ASI/AHI and the D4 rule | derived | included |
+| `subset_population_image_id.list` | 21,216 IDs | **Cohort A** — all chest-enhanced CTs with measurements | derived | included |
+| `subset_population_chest_strict_image_id.list` | 20,246 IDs | **Cohort B** — ultra-strict (primary performance cohort) | derived | included |
+| `subset_complete_measurement_ctpa_image_id.list` | 11,651 IDs | **Cohort C** — complete-measurement subset (BMI strata, D4) | derived | included |
+| `samples_exceeding_thresholds_INSPECT.csv` | ~150k × 5 | aortic measurements per CT × region | derived (measurement pipeline) | **not redistributed** (see §8) |
+| `samples_exceeding_thresholds_DEMO.csv` | 10 lines | illustrative fixture: one CT × one complete thoracic set | derived | included (smoke test only) |
 
 ### 3.1 Measurement table — required schema
 
-Produced by the aortic measurement pipeline; export the INSPECT rows only. The script
+Not an INSPECT file: this table is the output of the aortic measurement pipeline run on
+the INSPECT CTs (§9); export the INSPECT rows only. The script
 also filters `Dataset == 'INSPECT'` itself if the column is present, so a multi-cohort
 export is fine.
 
@@ -251,17 +258,24 @@ everything is computed from the tabular inputs in `data/`.
 
 ## 8. Data availability
 
-The INSPECT cohort is a credentialed institutional data resource. The **original
-INSPECT files cannot be uploaded or redistributed** with this repository. To reproduce
-the analysis, obtain access to INSPECT through its data-access process, download the
-cohort, and export the aortic measurement table
-(`samples_exceeding_thresholds_INSPECT.csv`) from the measurement pipeline of that
-environment; its exact schema is documented in §3.1, so the export can be dropped into
-`data/` unchanged.
+INSPECT is a credentialed institutional data resource. Three inputs come from it
+directly — `study_mapping_20250611.tsv`, `condition_occurrence.csv` and
+`procedure_occurrence.csv` — and the **original INSPECT files cannot be uploaded or
+redistributed** with this repository. What `data/` carries instead are de-identified,
+row-restricted derivatives of them (study mapping, ICD/procedure extracts, master
+tables, cohort lists) that are sufficient to re-run the tabular analysis.
 
-`data/` contains only de-identified, row-restricted derivatives (study mapping, cohort
-lists, master tables, ICD/procedure extracts) that are sufficient to re-run the tabular
-analysis once the measurement export is in place.
+The measurement table `samples_exceeding_thresholds_INSPECT.csv` is **not an INSPECT
+file**. It is produced in this project by segmenting the INSPECT chest CTs with the six
+nnU-Net models (§9) and running the aortic measurement pipeline over the predicted label
+maps. It is not shipped here because it is a per-CT derivative of the restricted imaging
+data. To reproduce the analysis:
+
+1. Obtain access to INSPECT through its data-access process and pull the cohort — the
+   chest CTs plus the three extracts named above.
+2. Segment the CTs (§9) and run the aortic measurement pipeline on the label maps.
+3. Write the result as `samples_exceeding_thresholds_INSPECT.csv` in the schema of §3.1
+   and drop it into `data/`; no other change is needed.
 
 `data/samples_exceeding_thresholds_DEMO.csv` (10 lines) and
 `scripts/make_demo_measurements.py` exist only to let reviewers verify that the code
