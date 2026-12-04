@@ -1,4 +1,6 @@
-# data/ and scripts/ are uploaded as empty folders for now
+# data/ holds patient-level INSPECT inputs and derivatives that cannot be
+# redistributed (see README section 8); scripts/ holds local helpers.
+# Both are published as empty folders.
 data/*
 !data/.gitkeep
 scripts/*
