@@ -275,6 +275,8 @@ runs; they never produce publishable numbers.
 analysis consumes — three label sets (landing zones, vessel structure, aortic segments),
 each trained on contrast-enhanced and on non-contrast chest CT:
 
+![The three label sets: vessel structure (left), landing zones and branches (middle), aortic segments (right)](segmentation/assets/label_overview.png)
+
 | alias | dataset | contrast | labels |
 |---|---|---|---|
 | `cta-landingzone` / `ncct-landingzone` | `Dataset630_CTAAnno` / `Dataset730_CTplainAnno` | CTA / non-contrast | 23 landing zones + branches |
@@ -282,7 +284,9 @@ each trained on contrast-enhanced and on non-contrast chest CT:
 | `cta-anatomical` / `ncct-anatomical` | `Dataset650_CTAAnatmical` / `Dataset750_CTplainAnatmical` | CTA / non-contrast | 5 aortic segments |
 
 All six models were trained on 124 cases. The repository ships the nnU-Net metadata
-only; the checkpoints (`checkpoint_best.pth`) are downloaded from Zenodo.
+only; the checkpoints (`checkpoint_best.pth`) are downloaded from Zenodo, where they are
+restricted while this manuscript is under review (request access on the record; reviewers
+get an anonymous share link) and become openly available on publication.
 `segmentation/inference.py` finds them and runs the sliding-window prediction:
 
 ```bash
@@ -292,7 +296,7 @@ python segmentation/inference.py --modality cta \
     --input scan.nii.gz --output preds/               # the three CTA models
 ```
 
-See `segmentation/README.md` for the Zenodo record, the label tables and the inference
-options. The predicted label maps are the input of the measurement pipeline that
+See `segmentation/README.md` for the Zenodo record and its access conditions, the label
+tables and the inference options. The predicted label maps are the input of the measurement pipeline that
 produces `samples_exceeding_thresholds_INSPECT.csv` (§3.1).
 

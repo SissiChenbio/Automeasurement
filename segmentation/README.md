@@ -32,6 +32,7 @@ segments. Zone/branch labels and aortic segments together cover the `Region` val
 segmentation/
   inference.py                    run the models (see §4)
   requirements.txt                inference dependencies (nnU-Net, torch, SimpleITK)
+  assets/label_overview.png       the three label sets (see §3)
   Dataset630_CTAAnno/
     dataset.json                  label names, channel names, file ending
     plans.json                    nnU-Net plans (patch size, spacing, architecture)
@@ -58,13 +59,35 @@ All six models are published as one Zenodo record:
 https://zenodo.org/records/<RECORD_ID>
 ```
 
-Download everything and unpack it into the model folders:
+### 2.1 Access
+
+While the manuscript is under review the record is **restricted**: the landing page,
+the DOI, the license and this file list are public, the checkpoints themselves are not
+downloadable without approval. Open the record and use **Request access**, saying who
+you are and what you intend to use the models for; approved requests receive a personal,
+time-limited download link. Peer reviewers do not have to request anything — the
+submitted manuscript carries an anonymous share link to the same record.
+
+The files are switched to **open access** once the paper is published. From then on the
+`zenodo_get` command below works without any request, and the DOI stays the same.
+
+### 2.2 Download and unpack
+
+With open access, fetch everything from the command line:
 
 ```bash
 pip install zenodo_get
 mkdir -p /tmp/aorta_weights
 zenodo_get <RECORD_ID> -o /tmp/aorta_weights        # lists + downloads the files
+```
 
+While access is still restricted, `zenodo_get` and plain `wget` get an HTTP 403 — use
+the links from your approved request (or the reviewer share link) in a browser and save
+the archives into `/tmp/aorta_weights` instead.
+
+Either way, unpack them into the model folders:
+
+```bash
 # one archive per model -> unpack into that model's weights/ folder
 unzip -o /tmp/aorta_weights/Dataset630_CTAAnno.zip -d segmentation/Dataset630_CTAAnno/weights/
 unzip -o /tmp/aorta_weights/Dataset640_CTAMytotalseg.zip -d segmentation/Dataset640_CTAMytotalseg/weights/
@@ -117,6 +140,13 @@ cta-landingzone   Dataset630_CTAAnno            cta           23   124  ready  f
 ---
 
 ## 3. Labels
+
+![The three label sets: vessel structure (left), landing zones and branches (middle), aortic segments (right)](assets/label_overview.png)
+
+The three panels are the three prediction targets: the whole-aorta vessel structure
+(`*Mytotalseg`), the landing zones with their branch vessels (`*Anno`) and the five
+anatomical aortic segments (`*Anatmical`). The figure shows the annotation names; the
+tables below give the integer ids the models emit.
 
 ### `*Anno` — landing zones, 23 labels (`cta-landingzone`, `ncct-landingzone`)
 

@@ -11,6 +11,9 @@ segmentation_predictions/
 *.png
 *.pdf
 
+# documentation figures are tracked
+!segmentation/assets/*.png
+
 # nnU-Net checkpoints are downloaded from Zenodo, never committed
 segmentation/**/weights/*.pth
 segmentation/**/weights/*.pt
