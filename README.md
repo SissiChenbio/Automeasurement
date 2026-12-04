@@ -81,8 +81,6 @@ your own extracts. Once all of them are in place, the default run needs no flags
 | `study_mapping_20250611.tsv` | 23,248 × 8 | `image_id` → `person_id` + `procedure_DATETIME` (the anchor date of every CT) | from INSPECT |
 | `condition_occurrence.csv` | 84,580 × 19 | TAA ICD codes → `T_diag_first`; PE comorbidity flag | from INSPECT (row subset, see §6) |
 | `procedure_occurrence.csv` | 437 × 17 | TEVAR / open thoracic repair → `T_surg_first` | from INSPECT (row subset, see §6) |
-| `aortic_I71_441_master_table.csv` | 899 × 85 | I71/441 patient master: demographics, index code, comorbidity flags | derived from the INSPECT cohort |
-| `acute_chest_pain_master_table.csv` | 19,390 × 385 | body metrics (`Height_cal_m`, `Weight_kg`, `BMI_calc`, `BSA_calc`) used for ASI/AHI and the D4 rule | derived from the INSPECT cohort |
 | `subset_population_image_id.list` | 21,216 IDs | **Cohort A** — all chest-enhanced CTs with measurements | derived |
 | `subset_population_chest_strict_image_id.list` | 20,246 IDs | **Cohort B** — ultra-strict (primary performance cohort) | derived |
 | `subset_complete_measurement_ctpa_image_id.list` | 11,651 IDs | **Cohort C** — complete-measurement subset (BMI strata, D4) | derived |
