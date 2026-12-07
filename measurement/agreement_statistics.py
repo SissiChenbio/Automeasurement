@@ -5,7 +5,7 @@ Reads ``merged_data.csv`` (one row per case, all rows analysed) and writes three
 
     global_diameter_comparison.csv      global maximum diameter, all method pairs
     anatomical_diameter_comparison.csv  per segment and per landing zone (Zone 0-9)
-    rsna.csv                            the subset reported in the manuscript
+    agreement.csv                       the subset reported in the manuscript
                                         (tab-separated, UTF-8 with BOM)
 
 Usage:
@@ -80,13 +80,13 @@ ANATOMICAL_COMPARISONS = {
 }
 
 # Rows of anatomical_diameter_comparison.csv reported in the manuscript, in output order.
-RSNA_ROWS = [
+AGREEMENT_ROWS = [
     (region, method)
     for region in ("Ascending Aorta", "Aortic Arch", "Descending Aorta")
     for method in ("Manual vs Gold Standard", "Auto_CTA vs Gold Standard",
                    "Auto_CTplain vs Gold Standard", "Auto_CTA vs Auto_CTplain (Max)")
 ] + [("Landing Zones", f"Zone {i}: Auto_CTA vs Auto_CTplain (Max)") for i in range(10)]
-RSNA_COLUMNS = ["Comparison", "Method", "ICC", "CCC", "Pearson", "R2", "MAE", "RMSE", "Bias%", "N_samples"]
+AGREEMENT_COLUMNS = ["Comparison", "Method", "ICC", "CCC", "Pearson", "R2", "MAE", "RMSE", "Bias%", "N_samples"]
 
 
 def icc3(x: np.ndarray, y: np.ndarray) -> float:
@@ -166,15 +166,16 @@ def main() -> None:
     global_df.to_csv(out_dir / "global_diameter_comparison.csv", index=False)
     anatomical_df.to_csv(out_dir / "anatomical_diameter_comparison.csv", index=False)
 
-    order = {key: i for i, key in enumerate(RSNA_ROWS)}
+    order = {key: i for i, key in enumerate(AGREEMENT_ROWS)}
     keys = list(zip(anatomical_df["Comparison"], anatomical_df["Method"]))
-    rsna = anatomical_df[[key in order for key in keys]]
-    rsna = rsna.iloc[np.argsort([order[key] for key in zip(rsna["Comparison"], rsna["Method"])])]
-    rsna[RSNA_COLUMNS].to_csv(
-        out_dir / "rsna.csv", sep="\t", index=False, encoding="utf-8-sig", lineterminator="\r\n")
+    agreement_df = anatomical_df[[key in order for key in keys]]
+    agreement_df = agreement_df.iloc[
+        np.argsort([order[key] for key in zip(agreement_df["Comparison"], agreement_df["Method"])])]
+    agreement_df[AGREEMENT_COLUMNS].to_csv(
+        out_dir / "agreement.csv", sep="\t", index=False, encoding="utf-8-sig", lineterminator="\r\n")
 
     print(f"{len(data)} cases -> {len(global_df)} global, {len(anatomical_df)} anatomical, "
-          f"{len(rsna)} rsna rows in {out_dir}")
+          f"{len(agreement_df)} agreement rows in {out_dir}")
 
 
 if __name__ == "__main__":
