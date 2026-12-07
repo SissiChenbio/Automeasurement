@@ -1,4 +1,4 @@
-# weights — `Dataset750_CTplainAnatmical` (`ncct-anatomical`)
+# weights — `Dataset750_CTplainAnatmical` (`aorta-seg --modality ncct -t anatomical_aorta`)
 
 Empty on purpose: the trained network is **not** stored in this repository. Download it
 from Zenodo (see [`../../README.md`](../../README.md#2-weights-from-zenodo)) and unpack
@@ -7,8 +7,6 @@ it here so that the folder becomes
 ```
 weights/
 └── nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres/
-    ├── dataset.json          copied here automatically by inference.py
-    ├── plans.json            copied here automatically by inference.py
     └── fold_0/
         └── checkpoint_best.pth
 ```
@@ -17,7 +15,7 @@ weights/
 cases, non-contrast CT.
 
 ```bash
-python segmentation/inference.py --check --model ncct-anatomical
+aorta-seg --check --modality ncct -t anatomical_aorta
 ```
 
 The trainer folder name is discovered at run time, so an archive that unpacks to a

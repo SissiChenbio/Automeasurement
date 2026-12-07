@@ -57,7 +57,7 @@ exact file layout the real measurement export must have.
 accuracy_screening.py               the whole analysis (single file, no imports from this repo)
 requirements.txt
 data/                               empty placeholder for the inputs (see §3 and §8)
-segmentation/                       six nnU-Net aortic segmentation models + inference.py (see §9)
+segmentation/                       six nnU-Net aortic segmentation models + the aorta-seg CLI (see §9)
 ```
 
 ---
@@ -292,24 +292,24 @@ each trained on contrast-enhanced and on non-contrast chest CT:
 
 ![The three label sets: vessel structure (left), landing zones and branches (middle), aortic segments (right)](segmentation/assets/label_overview.png)
 
-| alias | dataset | contrast | labels |
-|---|---|---|---|
-| `cta-landingzone` / `ncct-landingzone` | `Dataset630_CTAAnno` / `Dataset730_CTplainAnno` | CTA / non-contrast | 23 landing zones + branches |
-| `cta-structure` / `ncct-structure` | `Dataset640_CTAMytotalseg` / `Dataset740_CTplainMytotalseg` | CTA / non-contrast | 8 aorta + branches |
-| `cta-anatomical` / `ncct-anatomical` | `Dataset650_CTAAnatmical` / `Dataset750_CTplainAnatmical` | CTA / non-contrast | 5 aortic segments |
+| `aorta-seg` task (alias) | dataset (CTA / non-contrast) | labels |
+|---|---|---|
+| `whole_aorta` (`anno`) | `Dataset630_CTAAnno` / `Dataset730_CTplainAnno` | 23 landing zones + branches |
+| `landingzone_aorta` (`mytotalseg`) | `Dataset640_CTAMytotalseg` / `Dataset740_CTplainMytotalseg` | 8 aorta + branches |
+| `anatomical_aorta` (`anatmical`) | `Dataset650_CTAAnatmical` / `Dataset750_CTplainAnatmical` | 5 aortic segments |
 
 All six models were trained on 124 cases. The repository ships the nnU-Net metadata
 only; the checkpoints (`checkpoint_best.pth`) are on Zenodo
 ([`10.5281/zenodo.24916910`](https://doi.org/10.5281/zenodo.24916910), CC BY 4.0),
 embargoed until **2027-05-01** (request access on the record during review; open
-afterwards). `segmentation/inference.py` finds them and runs the sliding-window
-prediction:
+afterwards). The `aorta-seg` command (installed from `segmentation/`) finds them and
+runs `nnUNetv2_predict`, one model per GPU:
 
 ```bash
-pip install -r segmentation/requirements.txt          # Python 3.10-3.12, needs a GPU for comfort
-python segmentation/inference.py --check              # status of all six models
-python segmentation/inference.py --modality cta \
-    --input scan.nii.gz --output preds/               # the three CTA models
+pip install -e segmentation/                          # Python 3.10-3.12, needs a GPU for comfort
+aorta-seg --check                                     # status of all six models
+aorta-seg --modality cta -t all -i scan.nii.gz -o preds/
+# -> preds/scan_whole_aorta.nii.gz, scan_landingzone_aorta.nii.gz, scan_anatomical_aorta.nii.gz
 ```
 
 See [`segmentation/README.md`](segmentation/README.md#2-weights-from-zenodo) for the

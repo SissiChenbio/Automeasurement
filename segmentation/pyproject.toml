@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aorta-seg"
+version = "0.2.0"
+description = "Inference wrapper for the six nnU-Net v2 aortic segmentation models (CTA / non-contrast CT)."
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+  "nnunetv2>=2.5",
+  "torch>=2.1",
+  "SimpleITK>=2.2",
+  "nibabel>=4.0",
+  "numpy",
+]
+
+[project.scripts]
+aorta-seg = "aorta_seg.cli:main"
+
+[tool.setuptools]
+packages = ["aorta_seg"]

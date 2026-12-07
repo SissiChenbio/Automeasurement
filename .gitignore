@@ -30,6 +30,7 @@ segmentation/**/weights/**/plans.json
 # python
 __pycache__/
 *.py[cod]
+*.egg-info/
 .venv/
 .ipynb_checkpoints/
 

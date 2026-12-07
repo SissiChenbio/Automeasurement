@@ -1,4 +1,4 @@
-# weights — `Dataset730_CTplainAnno` (`ncct-landingzone`)
+# weights — `Dataset730_CTplainAnno` (`aorta-seg --modality ncct -t whole_aorta`)
 
 Empty on purpose: the trained network is **not** stored in this repository. Download it
 from Zenodo (see [`../../README.md`](../../README.md#2-weights-from-zenodo)) and unpack
@@ -7,8 +7,6 @@ it here so that the folder becomes
 ```
 weights/
 └── nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres/
-    ├── dataset.json          copied here automatically by inference.py
-    ├── plans.json            copied here automatically by inference.py
     └── fold_0/
         └── checkpoint_best.pth
 ```
@@ -16,7 +14,7 @@ weights/
 23 labels (landing zones + branches), `3d_fullres`, 124 training cases, non-contrast CT.
 
 ```bash
-python segmentation/inference.py --check --model ncct-landingzone
+aorta-seg --check --modality ncct -t whole_aorta
 ```
 
 The trainer folder name is discovered at run time, so an archive that unpacks to a

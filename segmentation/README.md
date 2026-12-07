@@ -5,14 +5,14 @@ pipeline of this repository expects (`root`, `ascending`, `arch`, `descending`,
 `abdominal`, `Zone 1`…`Zone 9`, …). Three prediction targets, each trained on
 contrast-enhanced CT (CTA) and on non-contrast CT:
 
-| alias | dataset folder | contrast | target | labels | training cases |
+| `aorta-seg` task (alias) | `--modality` | dataset folder | target | labels | training cases |
 |---|---|---|---|---|---|
-| `cta-landingzone` | `Dataset630_CTAAnno` | CTA | landing zones + branches | 23 | 124 |
-| `cta-structure` | `Dataset640_CTAMytotalseg` | CTA | aorta + 7 branches | 8 | 124 |
-| `cta-anatomical` | `Dataset650_CTAAnatmical` | CTA | aortic segments | 5 | 124 |
-| `ncct-landingzone` | `Dataset730_CTplainAnno` | non-contrast | landing zones + branches | 23 | 124 |
-| `ncct-structure` | `Dataset740_CTplainMytotalseg` | non-contrast | aorta + 7 branches | 8 | 124 |
-| `ncct-anatomical` | `Dataset750_CTplainAnatmical` | non-contrast | aortic segments | 5 | 124 |
+| `whole_aorta` (`anno`) | `cta` | `Dataset630_CTAAnno` | landing zones + branches | 23 | 124 |
+| `landingzone_aorta` (`mytotalseg`) | `cta` | `Dataset640_CTAMytotalseg` | aorta + 7 branches | 8 | 124 |
+| `anatomical_aorta` (`anatmical`) | `cta` | `Dataset650_CTAAnatmical` | aortic segments | 5 | 124 |
+| `whole_aorta` (`anno`) | `ncct` | `Dataset730_CTplainAnno` | landing zones + branches | 23 | 124 |
+| `landingzone_aorta` (`mytotalseg`) | `ncct` | `Dataset740_CTplainMytotalseg` | aorta + 7 branches | 8 | 124 |
+| `anatomical_aorta` (`anatmical`) | `ncct` | `Dataset750_CTplainAnatmical` | aortic segments | 5 | 124 |
 
 `Dataset630_*` and `Dataset730_*` (resp. `…640`/`…740`, `…650`/`…750`) share the same
 label definition and differ only in the contrast of the CTs they were trained on. All
@@ -30,8 +30,10 @@ segments. Zone/branch labels and aortic segments together cover the `Region` val
 
 ```
 segmentation/
-  inference.py                    run the models (see §4)
-  requirements.txt                inference dependencies (nnU-Net, torch, SimpleITK)
+  pyproject.toml                  `pip install -e segmentation/` -> the `aorta-seg` command (see §4)
+  aorta_seg/                      the inference wrapper (registry, GPU scheduling, nnUNetv2_predict)
+  inference.py                    same CLI without installing: `python segmentation/inference.py ...`
+  requirements.txt                inference dependencies (nnU-Net, torch, SimpleITK, nibabel)
   assets/label_overview.png       the three label sets (see §3)
   Dataset630_CTAAnno/
     dataset.json                  label names, channel names, file ending
@@ -112,28 +114,28 @@ Dataset630_CTAAnno/
 ├── plans.json                      (already in the repository)
 └── weights/
     └── <trainer>__nnUNetResEncUNetLPlans__3d_fullres/
-        ├── dataset.json            (copied here by inference.py, nnU-Net needs it)
-        ├── plans.json              (copied here by inference.py)
         └── fold_0/
             └── checkpoint_best.pth
 ```
 
-`inference.py` discovers the `<trainer>__…__3d_fullres` folder by looking for
-`fold_*/checkpoint_*` anywhere below `weights/`, so the trainer name does not have to
-match exactly. A flat `weights/fold_0/checkpoint_best.pth` also works. The best
-checkpoint (`checkpoint_best.pth`) is used; `checkpoint_final.pth` is only a fallback
-for an archive that has no best weights.
+`aorta-seg` discovers the `<trainer>__…__3d_fullres` folder by looking for `fold_*`
+below `weights/`, so the trainer name does not have to match exactly. A flat
+`weights/fold_0/checkpoint_best.pth` also works. The best checkpoint
+(`checkpoint_best.pth`) is used; `checkpoint_final.pth` is only a fallback for an
+archive that has no best weights. The unpacked folders are never modified: at run time
+`aorta-seg` links `dataset.json`, `plans.json` and the checkpoints into a temporary
+nnU-Net results folder.
 
 Check the result:
 
 ```bash
-python segmentation/inference.py --check      # all six models, exit code 2 while something is missing
+aorta-seg --check      # all six models, exit code 2 while something is missing
 ```
 
 ```
-model             dataset                       modality  labels     n  weights
----------------------------------------------------------------------------------
-cta-landingzone   Dataset630_CTAAnno            cta           23   124  ready  fold 0  checkpoint_best.pth
+subsystem          modality dataset                        labels  weights
+--------------------------------------------------------------------------
+whole_aorta        cta      Dataset630_CTAAnno                 23  ready  fold 0  checkpoint_best.pth
 ...
 ```
 
@@ -148,7 +150,7 @@ The three panels are the three prediction targets: the whole-aorta vessel struct
 anatomical aortic segments (`*Anatmical`). The figure shows the annotation names; the
 tables below give the integer ids the models emit.
 
-### `*Anno` — landing zones, 23 labels (`cta-landingzone`, `ncct-landingzone`)
+### `*Anno` — landing zones, 23 labels (`whole_aorta`)
 
 | id | label | id | label |
 |---|---|---|---|
@@ -165,7 +167,7 @@ tables below give the integer ids the models emit.
 | 11 | Celiac Artery | 23 | Zone 11 L (Left External Iliac Artery) |
 | 12 | Zone 7 | | |
 
-### `*Mytotalseg` — vessel structure, 8 labels (`cta-structure`, `ncct-structure`)
+### `*Mytotalseg` — vessel structure, 8 labels (`landingzone_aorta`)
 
 | id | label | id | label |
 |---|---|---|---|
@@ -174,7 +176,7 @@ tables below give the integer ids the models emit.
 | 3 | Subclavian Artery Right | 7 | Iliac Artery Left |
 | 4 | Subclavian Artery Left | 8 | Iliac Artery Right |
 
-### `*Anatmical` — aortic segments, 5 labels (`cta-anatomical`, `ncct-anatomical`)
+### `*Anatmical` — aortic segments, 5 labels (`anatomical_aorta`)
 
 | id | label |
 |---|---|
@@ -184,86 +186,96 @@ tables below give the integer ids the models emit.
 | 4 | descending |
 | 5 | abdominal |
 
-The `dataset.json` of each folder is the authoritative source; `inference.py` reads the
-names from there.
+The `dataset.json` of each folder is the authoritative source; `aorta-seg --check`
+reports the label count from there.
 
 ---
 
 ## 4. Running inference
 
+Inference goes through **`aorta-seg`**, a small command-line wrapper around
+`nnUNetv2_predict` that lives in this folder (`aorta_seg/`). It finds the unpacked
+Zenodo weights, runs every requested model in its own process (one GPU each), and writes
+one label map per model.
+
 ### 4.1 Environment
 
 nnU-Net v2 does not support Python 3.13, so use a dedicated environment with Python
 3.10–3.12 for the segmentation step (the tabular analysis in the repository root only
-needs `requirements.txt`):
+needs `requirements.txt`). Install this folder in editable mode — that pulls in
+nnU-Net, torch, SimpleITK and nibabel and registers the `aorta-seg` command:
 
 ```bash
 python -m venv .venv-seg && . .venv-seg/bin/activate      # Windows: .venv-seg\Scripts\activate
-pip install -r segmentation/requirements.txt
+pip install --upgrade pip                                 # editable installs need pip >= 21.3
+pip install -e segmentation/
 ```
 
-`inference.py --help` and `inference.py --check` work without nnU-Net installed.
+Keep it editable (`-e`): `aorta-seg` looks for the weights in this `segmentation/`
+folder. Without installing, `python segmentation/inference.py` takes the same options.
 
 ### 4.2 Commands
 
 ```bash
-# what is installed, what is missing (default modality: cta)
-python segmentation/inference.py
+# which models have weights (all six; or one contrast with --modality)
+aorta-seg --check
+aorta-seg --check --modality ncct
 
-# status of the non-contrast models
-python segmentation/inference.py --modality ncct
+# all three models of one contrast on one CT
+aorta-seg --modality cta  -t all -i scan.nii.gz -o preds/
+aorta-seg --modality ncct -t all -i scan.nii.gz -o preds/
 
-# run all three CTA models on one CT
-python segmentation/inference.py --modality cta --input scan.nii.gz --output preds/
+# a folder of CTs, two of the three models
+aorta-seg --modality ncct -t whole_aorta anatomical_aorta -i ct_folder/ -o preds/
 
-# run all three non-contrast models on a folder of CTs
-python segmentation/inference.py --modality ncct --input ct_folder/ --output preds/
+# one CT, one model, written to an explicit file
+aorta-seg --modality cta -t anatomical_aorta -i scan.nii.gz -o preds/scan_segments.nii.gz
 
-# one CT, one model
-python segmentation/inference.py --model ncct-anatomical --input scan.nii.gz --output preds/
-
-# ensemble all folds that were shipped, no test-time mirroring, on CPU
-python segmentation/inference.py --model ncct-structure --input scan.nii.gz \
-    --output preds/ --folds all --no-mirroring --device cpu
+# quick look: one fold, no test-time mirroring, GPU 1 only
+aorta-seg --modality ncct -t all -i scan.nii.gz -o preds/ --folds 0 --disable-tta --gpus 1
 ```
 
 | flag | meaning |
 |---|---|
-| `--model` | model alias, dataset folder (`Dataset630_CTAAnno`) or dataset id (`630`); repeatable; overrides `--modality` |
-| `--modality` | `cta` (default), `ncct` or `all`: run the three models of that contrast |
-| `--input` | a `.nii.gz` volume or a folder of them |
-| `--output` | output folder, default `segmentation_predictions` (never the input folder) |
-| `--config` | nnU-Net configuration, default `3d_fullres` |
-| `--folds` | `0`, `0 1`, `all`; default: every fold found, `fold_all` preferred |
-| `--checkpoint` | `checkpoint_best.pth` (default) or `checkpoint_final.pth` / `.safetensors` |
-| `--device` | `auto` (default), `cpu`, `cuda`, `cuda:1` |
-| `--tile-step-size` | sliding-window overlap, default `0.5` |
-| `--no-mirroring` | disable test-time mirroring augmentation (faster, slightly less accurate) |
-| `--no-gaussian` | unweighted sliding window |
-| `--save-probabilities` | additionally write `*.npz` softmax probabilities |
-| `--overwrite` | recompute predictions that already exist |
-| `--workers` | preprocessing / export worker processes, default `2` |
+| `-i`, `--input` | a `.nii.gz` / `.nii` volume or a folder of them |
+| `-o`, `--output` | output folder (never the input folder); a `.nii.gz` path is taken as the output file when there is exactly one input and one task |
+| `--modality` | `cta` or `ncct`; required for inference |
+| `-t`, `--task` | `all` (default), `whole_aorta` / `anno`, `landingzone_aorta` / `mytotalseg`, `anatomical_aorta` / `anatmical`; several allowed |
+| `--folds` | default: every `fold_N` found; or `0`, `0 1 2 3 4`; `all` means a `fold_all` folder |
+| `--checkpoint` | default: `checkpoint_best.pth`, then `checkpoint_final.pth` |
+| `--gpus` | e.g. `0,1,2`; default: up to 3 GPUs when several tasks run, 1 GPU for a single task, CPU if none |
+| `--step-size` | sliding-window step size, default `0.5` |
+| `--disable-tta` | disable test-time mirroring (faster, slightly less accurate) |
+| `--workers` | preprocessing / export processes per model, default `3` |
+| `--overwrite` | recompute outputs that already exist (default: skip them) |
+| `--keep-tmp` | keep the temporary folder with the nnU-Net logs |
+| `--models-root` | folder holding the `Dataset*_*` folders; default: `$AORTA_SEG_MODELS`, `$nnUNet_results`, `$nnUNet_trained_models` (only if they contain these models), then `segmentation/` |
 | `--check` | only print the status table; exit code 2 if weights are missing |
 
-Inputs are read with SimpleITK and must be 3D `.nii.gz` (the `file_ending` of the model).
-Predictions are written with the input file name; an nnU-Net channel suffix
-(`case_0000.nii.gz`) is stripped (`case.nii.gz`).
+### 4.3 Outputs
 
-### 4.3 Using it from Python
+Every model writes its own label map; the three label sets are **not** merged, so their
+overlapping voxels never conflict. Each file keeps the model's label ids (§3) and the
+input's affine and header. The name is the input case name — with the nnU-Net channel
+suffix `_0000` dropped — plus the task:
 
-```python
-from nnunetv2.inference.predict_from_raw_data import nnUNetPredictor
-import torch
-
-predictor = nnUNetPredictor(device=torch.device("cuda"))
-predictor.initialize_from_trained_model_folder(
-    "segmentation/Dataset650_CTAAnatmical/weights/<trainer>__nnUNetResEncUNetLPlans__3d_fullres",
-    use_folds=(0,), checkpoint_name="checkpoint_best.pth")
-predictor.predict_from_files("imagesTs/", "preds/", save_probabilities=False, overwrite=True)
+```
+preds/
+  scan_whole_aorta.nii.gz          23 landing-zone / branch labels
+  scan_landingzone_aorta.nii.gz     8 vessel-structure labels
+  scan_anatomical_aorta.nii.gz      5 aortic segments
 ```
 
-`inference.py` is a thin wrapper around exactly this; use it unless you need to plug the
-models into your own pipeline.
+These label maps are the input of the measurement pipeline that produces
+`samples_exceeding_thresholds_INSPECT.csv` (repository README, §3.1).
+
+### 4.4 GPU scheduling
+
+With `-t all` the three models run in parallel, one `nnUNetv2_predict` process per GPU
+(`CUDA_VISIBLE_DEVICES` is set per process, so each model's GPU memory is released when
+its process ends). With fewer GPUs than models, the models queue for the free GPUs.
+Inputs are staged once as `<case_id>_0000.nii.gz` in a temporary folder, which is
+removed at the end unless `--keep-tmp` is given.
 
 ---
 

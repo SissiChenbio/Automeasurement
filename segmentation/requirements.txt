@@ -2,10 +2,11 @@
 # The tabular analysis in the repository root does not need these.
 #
 # nnU-Net v2 is not compatible with Python 3.13 -- use a dedicated environment
-# with Python 3.10-3.12:
+# with Python 3.10-3.12. Installing the folder as a package pulls these in and
+# registers the `aorta-seg` command:
 #
 #   python -m venv .venv-seg && . .venv-seg/bin/activate
-#   pip install -r segmentation/requirements.txt
+#   pip install -e segmentation/
 #
 # The plans files use the 2.5 schema (resampling_fn_probabilities), so 2.5 or
 # newer is required; torch is installed by nnunetv2 itself.
@@ -13,3 +14,5 @@
 nnunetv2>=2.5
 torch>=2.1
 SimpleITK>=2.2
+nibabel>=4.0
+numpy
