@@ -340,7 +340,7 @@ python measurement/agreement_statistics.py measurement/merged_data.csv -o measur
 |---|---|
 | `global_diameter_comparison.csv` | global maximum diameter, 14 method pairs |
 | `anatomical_diameter_comparison.csv` | root, ascending, arch, descending, abdominal and Zone 0–9; 80 method pairs (Max / Landmark / Min) |
-| `rsna.csv` | the 22 rows reported in the manuscript (tab-separated, UTF-8 with BOM) |
+| `aggreement.csv` | the 22 rows reported in the manuscript (tab-separated, UTF-8 with BOM) |
 
 Every row reports ICC(3,1), Lin's CCC, Pearson r and p, R², MAE, RMSE, mean relative
 error, Bias and Bias % (test − reference), the Bland–Altman limits of agreement and the
