@@ -38,14 +38,14 @@ segmentation/
   Dataset630_CTAAnno/
     dataset.json                  label names, channel names, file ending
     plans.json                    nnU-Net plans (patch size, spacing, architecture)
-    weights/                      <- checkpoints from Zenodo go here (see §2)
-      README.md
+    weights/README.md             pointer to Zenodo (§2)
+    nnUNetTrainer__…__3d_fullres/ <- unpack the Zenodo archive here (see §2)
   Dataset640_CTAMytotalseg/  Dataset650_CTAAnatmical/
   Dataset730_CTplainAnno/    Dataset740_CTplainMytotalseg/    Dataset750_CTplainAnatmical/
 ```
 
 Only metadata is stored in git. The checkpoints (≈ 0.2–1 GB each) are published on
-Zenodo.
+Zenodo and discovered automatically by `aorta-seg` once unpacked under `segmentation/`.
 
 ---
 
@@ -87,44 +87,39 @@ While the embargo is still in force, `zenodo_get` and plain `wget` get an HTTP 4
 use the links from your approved request (or the reviewer share link) in a browser and
 save the archives into `/tmp/aorta_weights` instead.
 
-Either way, unpack them into the model folders:
+Either way, unpack the per-model archives into `segmentation/`. The Zenodo record ships
+one `.tar` per dataset in the native nnU-Net results layout:
 
 ```bash
-# one archive per model -> unpack into that model's weights/ folder
-unzip -o /tmp/aorta_weights/Dataset630_CTAAnno.zip -d segmentation/Dataset630_CTAAnno/weights/
-unzip -o /tmp/aorta_weights/Dataset640_CTAMytotalseg.zip -d segmentation/Dataset640_CTAMytotalseg/weights/
-unzip -o /tmp/aorta_weights/Dataset650_CTAAnatmical.zip -d segmentation/Dataset650_CTAAnatmical/weights/
-unzip -o /tmp/aorta_weights/Dataset730_CTplainAnno.zip -d segmentation/Dataset730_CTplainAnno/weights/
-unzip -o /tmp/aorta_weights/Dataset740_CTplainMytotalseg.zip -d segmentation/Dataset740_CTplainMytotalseg/weights/
-unzip -o /tmp/aorta_weights/Dataset750_CTplainAnatmical.zip -d segmentation/Dataset750_CTplainAnatmical/weights/
+# one archive per model -> Dataset*/nnUNetTrainer__…__3d_fullres/fold_*/…
+tar -xf /tmp/aorta_weights/Dataset630_CTAAnno.tar        -C segmentation/
+tar -xf /tmp/aorta_weights/Dataset640_CTAMytotalseg.tar  -C segmentation/
+tar -xf /tmp/aorta_weights/Dataset650_CTAAnatmical.tar   -C segmentation/
+tar -xf /tmp/aorta_weights/Dataset730_CTplainAnno.tar    -C segmentation/
+tar -xf /tmp/aorta_weights/Dataset740_CTplainMytotalseg.tar -C segmentation/
+tar -xf /tmp/aorta_weights/Dataset750_CTplainAnatmical.tar  -C segmentation/
 ```
 
-If the record instead ships a single archive, unpack it so that the `Dataset*_*`
-folders land inside `segmentation/`:
-
-```bash
-unzip -o /tmp/aorta_weights/nnunet_aorta_models.zip -d segmentation/
-```
-
-Whatever the archive is called, the result must look like this inside a model folder:
+(If your download is `.zip` instead of `.tar`, use `unzip -o ARCHIVE -d segmentation/`.)
+The archives land next to the `dataset.json` / `plans.json` already in git:
 
 ```
 Dataset630_CTAAnno/
 ├── dataset.json                    (already in the repository)
 ├── plans.json                      (already in the repository)
-└── weights/
-    └── <trainer>__nnUNetResEncUNetLPlans__3d_fullres/
-        └── fold_0/
-            └── checkpoint_best.pth
+├── weights/README.md               (already in the repository)
+└── nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres/
+    ├── dataset.json
+    ├── plans.json
+    └── fold_0/
+        └── checkpoint_final.pth
 ```
 
-`aorta-seg` discovers the `<trainer>__…__3d_fullres` folder by looking for `fold_*`
-below `weights/`, so the trainer name does not have to match exactly. A flat
-`weights/fold_0/checkpoint_best.pth` also works. The best checkpoint
-(`checkpoint_best.pth`) is used; `checkpoint_final.pth` is only a fallback for an
-archive that has no best weights. The unpacked folders are never modified: at run time
-`aorta-seg` links `dataset.json`, `plans.json` and the checkpoints into a temporary
-nnU-Net results folder.
+`aorta-seg` also accepts the older layout with the trainer folder under `weights/`, or a
+flat `weights/fold_0/…`. The Zenodo archives ship `checkpoint_final.pth` (five folds);
+if an archive instead has `checkpoint_best.pth`, that is preferred. The unpacked folders
+are never modified: at run time `aorta-seg` links the configs and checkpoints into a
+temporary nnU-Net results folder.
 
 Check the result:
 
@@ -135,7 +130,7 @@ aorta-seg --check      # all six models, exit code 2 while something is missing
 ```
 subsystem          modality dataset                        labels  weights
 --------------------------------------------------------------------------
-whole_aorta        cta      Dataset630_CTAAnno                 23  ready  fold 0  checkpoint_best.pth
+whole_aorta        cta      Dataset630_CTAAnno                 23  ready  fold 0  checkpoint_final.pth
 ...
 ```
 
@@ -222,18 +217,31 @@ aorta-seg --check
 aorta-seg --check --modality ncct
 
 # all three models of one contrast on one CT
-aorta-seg --modality cta  -t all -i scan.nii.gz -o preds/
-aorta-seg --modality ncct -t all -i scan.nii.gz -o preds/
+aorta-seg -i scan97_image_0000.nii.gz -o /tmp/aorta_seg_ncct_test \
+  --modality ncct -t all
+
+# expected outputs:
+#   /tmp/aorta_seg_ncct_test/scan97_image_0000_whole_aorta.nii.gz
+#   /tmp/aorta_seg_ncct_test/scan97_image_0000_landingzone_aorta.nii.gz
+#   /tmp/aorta_seg_ncct_test/scan97_image_0000_anatomical_aorta.nii.gz
+
+# same for CTA
+aorta-seg -i scan.nii.gz -o preds/ --modality cta -t all
 
 # a folder of CTs, two of the three models
-aorta-seg --modality ncct -t whole_aorta anatomical_aorta -i ct_folder/ -o preds/
+aorta-seg -i ct_folder/ -o preds/ --modality ncct -t whole_aorta anatomical_aorta
 
 # one CT, one model, written to an explicit file
-aorta-seg --modality cta -t anatomical_aorta -i scan.nii.gz -o preds/scan_segments.nii.gz
+aorta-seg -i scan.nii.gz -o preds/scan_segments.nii.gz \
+  --modality cta -t anatomical_aorta
 
-# quick look: one fold, no test-time mirroring, GPU 1 only
-aorta-seg --modality ncct -t all -i scan.nii.gz -o preds/ --folds 0 --disable-tta --gpus 1
+# quick look: one fold only, GPU 0
+aorta-seg -i scan97_image_0000.nii.gz -o /tmp/aorta_seg_ncct_test \
+  --modality ncct -t all --folds 0 --gpus 0
 ```
+
+Weights are found automatically under `segmentation/` (or `$AORTA_SEG_MODELS` /
+`$nnUNet_results` / `$nnUNet_trained_models` if set). Override with `--models-root`.
 
 | flag | meaning |
 |---|---|
@@ -242,8 +250,8 @@ aorta-seg --modality ncct -t all -i scan.nii.gz -o preds/ --folds 0 --disable-tt
 | `--modality` | `cta` or `ncct`; required for inference |
 | `-t`, `--task` | `all` (default), `whole_aorta` / `anno`, `landingzone_aorta` / `mytotalseg`, `anatomical_aorta` / `anatmical`; several allowed |
 | `--folds` | default: every `fold_N` found; or `0`, `0 1 2 3 4`; `all` means a `fold_all` folder |
-| `--checkpoint` | default: `checkpoint_best.pth`, then `checkpoint_final.pth` |
-| `--gpus` | e.g. `0,1,2`; default: up to 3 GPUs when several tasks run, 1 GPU for a single task, CPU if none |
+| `--checkpoint` | default: `checkpoint_best.pth`, then `checkpoint_final.pth` (Zenodo ships `final`) |
+| `--gpus` | e.g. `0` or `0,1,2`; default: up to 3 GPUs when several tasks run, 1 GPU for a single task, CPU if none |
 | `--step-size` | sliding-window step size, default `0.5` |
 | `--disable-tta` | disable test-time mirroring (faster, slightly less accurate) |
 | `--workers` | preprocessing / export processes per model, default `3` |
@@ -256,14 +264,14 @@ aorta-seg --modality ncct -t all -i scan.nii.gz -o preds/ --folds 0 --disable-tt
 
 Every model writes its own label map; the three label sets are **not** merged, so their
 overlapping voxels never conflict. Each file keeps the model's label ids (§3) and the
-input's affine and header. The name is the input case name — with the nnU-Net channel
-suffix `_0000` dropped — plus the task:
+input's affine and header. The name is the input stem (including an nnU-Net `_0000`
+channel suffix if present) plus the task:
 
 ```
-preds/
-  scan_whole_aorta.nii.gz          23 landing-zone / branch labels
-  scan_landingzone_aorta.nii.gz     8 vessel-structure labels
-  scan_anatomical_aorta.nii.gz      5 aortic segments
+/tmp/aorta_seg_ncct_test/
+  scan97_image_0000_whole_aorta.nii.gz          23 landing-zone / branch labels
+  scan97_image_0000_landingzone_aorta.nii.gz     8 vessel-structure labels
+  scan97_image_0000_anatomical_aorta.nii.gz      5 aortic segments
 ```
 
 These label maps are the input of the measurement pipeline that produces

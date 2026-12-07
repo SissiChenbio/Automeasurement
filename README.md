@@ -299,17 +299,20 @@ each trained on contrast-enhanced and on non-contrast chest CT:
 | `anatomical_aorta` (`anatmical`) | `Dataset650_CTAAnatmical` / `Dataset750_CTplainAnatmical` | 5 aortic segments |
 
 All six models were trained on 124 cases. The repository ships the nnU-Net metadata
-only; the checkpoints (`checkpoint_best.pth`) are on Zenodo
+only; the checkpoints are on Zenodo
 ([`10.5281/zenodo.24916910`](https://doi.org/10.5281/zenodo.24916910), CC BY 4.0),
 embargoed until **2027-05-01** (request access on the record during review; open
-afterwards). The `aorta-seg` command (installed from `segmentation/`) finds them and
-runs `nnUNetv2_predict`, one model per GPU:
+afterwards). Install `aorta-seg` from `segmentation/`, unpack the Zenodo weights into
+the same folder, then run inference (one model per GPU):
 
 ```bash
 pip install -e segmentation/                          # Python 3.10-3.12, needs a GPU for comfort
 aorta-seg --check                                     # status of all six models
-aorta-seg --modality cta -t all -i scan.nii.gz -o preds/
-# -> preds/scan_whole_aorta.nii.gz, scan_landingzone_aorta.nii.gz, scan_anatomical_aorta.nii.gz
+aorta-seg -i scan97_image_0000.nii.gz -o preds/ --modality ncct -t all
+# -> preds/scan97_image_0000_{whole,landingzone,anatomical}_aorta.nii.gz
+
+# quick look: one fold, GPU 0
+aorta-seg -i scan97_image_0000.nii.gz -o preds/ --modality ncct -t all --folds 0 --gpus 0
 ```
 
 See [`segmentation/README.md`](segmentation/README.md#2-weights-from-zenodo) for the

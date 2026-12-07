@@ -6,7 +6,6 @@ import gzip
 import logging
 import os
 import queue
-import re
 import shutil
 import subprocess
 import sys
@@ -20,7 +19,6 @@ from .registry import CONFIGURATION, MODEL_SUBDIR, PLANS, TRAINER, ModelLayout
 logger = logging.getLogger(__name__)
 
 NII_SUFFIXES: tuple[str, ...] = (".nii.gz", ".nii")
-CHANNEL_SUFFIX = re.compile(r"_\d{4}$")
 PREDICT_ENV_OVERRIDE = "AORTA_SEG_NNUNET_PREDICT"
 
 
@@ -83,8 +81,11 @@ def nii_stem(path: Path) -> str:
 
 
 def case_name(path: Path) -> str:
-    """``scan97_image_0000.nii.gz`` -> ``scan97_image`` (drops the nnU-Net channel suffix)."""
-    return CHANNEL_SUFFIX.sub("", nii_stem(path))
+    """Keep the input stem, including an nnU-Net channel suffix such as ``_0000``.
+
+    ``scan97_image_0000.nii.gz`` -> ``scan97_image_0000``
+    """
+    return nii_stem(path)
 
 
 def collect_inputs(input_path: Path) -> list[Path]:

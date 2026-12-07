@@ -17,6 +17,10 @@ segmentation_predictions/
 !segmentation/assets/*.png
 
 # nnU-Net checkpoints are downloaded from Zenodo, never committed
+# (native results layout under Dataset*/nnUNetTrainer__*/, or under weights/)
+segmentation/**/checkpoint_*.pth
+segmentation/**/checkpoint_*.pt
+segmentation/**/checkpoint_*.safetensors
 segmentation/**/weights/*.pth
 segmentation/**/weights/*.pt
 segmentation/**/weights/*.safetensors
@@ -26,6 +30,10 @@ segmentation/**/weights/**/*.safetensors
 segmentation/**/weights/**/*.npz
 segmentation/**/weights/**/dataset.json
 segmentation/**/weights/**/plans.json
+segmentation/**/nnUNetTrainer*/dataset.json
+segmentation/**/nnUNetTrainer*/plans.json
+segmentation/**/nnUNetTrainer*/dataset_fingerprint.json
+segmentation/**/nnUNetTrainer*/config.json
 
 # python
 __pycache__/
