@@ -49,41 +49,41 @@ Zenodo.
 
 ## 2. Weights from Zenodo
 
-> **TODO** — insert the record id once the deposit is published and replace every
-> `<RECORD_ID>` below. This is the only section of the repository that carries the id;
-> the six `weights/README.md` files just link here.
-
-All six models are published as one Zenodo record:
+All six models are published as one Zenodo record
+([DOI `10.5281/zenodo.24916910`](https://doi.org/10.5281/zenodo.24916910),
+CC BY 4.0). This is the only section of the repository that carries the id; the six
+`weights/README.md` files just link here.
 
 ```
-https://zenodo.org/records/<RECORD_ID>
+https://zenodo.org/records/24916910
+https://doi.org/10.5281/zenodo.24916910
 ```
 
 ### 2.1 Access
 
-While the manuscript is under review the record is **restricted**: the landing page,
-the DOI, the license and this file list are public, the checkpoints themselves are not
-downloadable without approval. Open the record and use **Request access**, saying who
-you are and what you intend to use the models for; approved requests receive a personal,
-time-limited download link. Peer reviewers do not have to request anything — the
-submitted manuscript carries an anonymous share link to the same record.
+The record is under **embargo until 2027-05-01** while the manuscript is under review:
+the landing page, the DOI and the license are public; the checkpoints themselves are not
+downloadable yet. Until then, open the record and use **Request access**, saying who you
+are and what you intend to use the models for; approved requests receive a personal,
+time-limited download link. Peer reviewers can use the same request form, or the
+anonymous share link carried in the submitted manuscript if one was provided.
 
-The files are switched to **open access** once the paper is published. From then on the
-`zenodo_get` command below works without any request, and the DOI stays the same.
+On 2027-05-01 the embargo lifts automatically and the files become open access. The DOI
+does not change.
 
 ### 2.2 Download and unpack
 
-With open access, fetch everything from the command line:
+After the embargo, fetch everything from the command line:
 
 ```bash
 pip install zenodo_get
 mkdir -p /tmp/aorta_weights
-zenodo_get <RECORD_ID> -o /tmp/aorta_weights        # lists + downloads the files
+zenodo_get 24916910 -o /tmp/aorta_weights        # lists + downloads the files
 ```
 
-While access is still restricted, `zenodo_get` and plain `wget` get an HTTP 403 — use
-the links from your approved request (or the reviewer share link) in a browser and save
-the archives into `/tmp/aorta_weights` instead.
+While the embargo is still in force, `zenodo_get` and plain `wget` get an HTTP 403 —
+use the links from your approved request (or the reviewer share link) in a browser and
+save the archives into `/tmp/aorta_weights` instead.
 
 Either way, unpack them into the model folders:
 

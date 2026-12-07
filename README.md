@@ -299,10 +299,11 @@ each trained on contrast-enhanced and on non-contrast chest CT:
 | `cta-anatomical` / `ncct-anatomical` | `Dataset650_CTAAnatmical` / `Dataset750_CTplainAnatmical` | CTA / non-contrast | 5 aortic segments |
 
 All six models were trained on 124 cases. The repository ships the nnU-Net metadata
-only; the checkpoints (`checkpoint_best.pth`) are downloaded from Zenodo, where they are
-restricted while this manuscript is under review (request access on the record; reviewers
-get an anonymous share link) and become openly available on publication.
-`segmentation/inference.py` finds them and runs the sliding-window prediction:
+only; the checkpoints (`checkpoint_best.pth`) are on Zenodo
+([`10.5281/zenodo.24916910`](https://doi.org/10.5281/zenodo.24916910), CC BY 4.0),
+embargoed until **2027-05-01** (request access on the record during review; open
+afterwards). `segmentation/inference.py` finds them and runs the sliding-window
+prediction:
 
 ```bash
 pip install -r segmentation/requirements.txt          # Python 3.10-3.12, needs a GPU for comfort
@@ -311,7 +312,8 @@ python segmentation/inference.py --modality cta \
     --input scan.nii.gz --output preds/               # the three CTA models
 ```
 
-See `segmentation/README.md` for the Zenodo record and its access conditions, the label
-tables and the inference options. The predicted label maps are the input of the measurement pipeline that
-produces `samples_exceeding_thresholds_INSPECT.csv` (§3.1).
+See [`segmentation/README.md`](segmentation/README.md#2-weights-from-zenodo) for the
+Zenodo record, access conditions, unpack steps, label tables and inference options. The
+predicted label maps are the input of the measurement pipeline that produces
+`samples_exceeding_thresholds_INSPECT.csv` (§3.1).
 
