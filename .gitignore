@@ -10,6 +10,7 @@ scripts/*
 results/
 results_demo/
 segmentation_predictions/
+measurement/out/
 *.png
 *.pdf
 

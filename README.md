@@ -58,6 +58,7 @@ accuracy_screening.py               the whole analysis (single file, no imports 
 requirements.txt
 data/                               empty placeholder for the inputs (see §3 and §8)
 segmentation/                       six nnU-Net aortic segmentation models + the aorta-seg CLI (see §9)
+measurement/                        agreement of automated vs manual diameters (see §10)
 ```
 
 ---
@@ -259,8 +260,10 @@ everything is computed from the tabular inputs in `data/`.
 
 ## 8. Data availability
 
-INSPECT is a credentialed institutional data resource, so **this repository contains code
-only**: `data/` is an empty placeholder and no patient-level file is distributed with it.
+INSPECT is a credentialed institutional data resource, so **no INSPECT data are
+distributed with this repository**: `data/` is an empty placeholder. The only tabular
+data shipped is the de-identified measurement-agreement table of §10 (no identifiers,
+no demographics).
 Three inputs come from INSPECT directly — `study_mapping_20250611.tsv`,
 `condition_occurrence.csv` and `procedure_occurrence.csv` — and neither they nor the
 tables derived from them may be redistributed here.
@@ -319,4 +322,29 @@ See [`segmentation/README.md`](segmentation/README.md#2-weights-from-zenodo) for
 Zenodo record, access conditions, unpack steps, label tables and inference options. The
 predicted label maps are the input of the measurement pipeline that produces
 `samples_exceeding_thresholds_INSPECT.csv` (§3.1).
+
+---
+
+## 10. Measurement agreement
+
+`measurement/agreement_statistics.py` compares the automated diameters (CTA and
+non-contrast CT) with the manual gold standard, manual readings and a commercial
+software, on the 62-case validation table `measurement/merged_data.csv` (one row per
+case; identifiers and demographics removed):
+
+```bash
+python measurement/agreement_statistics.py measurement/merged_data.csv -o measurement/out/
+```
+
+| Output | Content |
+|---|---|
+| `global_diameter_comparison.csv` | global maximum diameter, 14 method pairs |
+| `anatomical_diameter_comparison.csv` | root, ascending, arch, descending, abdominal and Zone 0–9; 80 method pairs (Max / Landmark / Min) |
+| `rsna.csv` | the 22 rows reported in the manuscript (tab-separated, UTF-8 with BOM) |
+
+Every row reports ICC(3,1), Lin's CCC, Pearson r and p, R², MAE, RMSE, mean relative
+error, Bias and Bias % (test − reference), the Bland–Altman limits of agreement and the
+number of cases with both values. A pair is skipped when either column is absent or
+fewer than two cases have both values. Needs only `numpy`, `pandas` and `scipy`
+(`requirements.txt`).
 
